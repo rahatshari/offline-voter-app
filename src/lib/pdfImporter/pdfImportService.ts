@@ -1,0 +1,270 @@
+import { Voter } from '../../types';
+import { prepareVoter } from '../bengaliUtils';
+import { toEnglishDigits } from './decoder.js';
+import { parseVoterListPdf, ParsedPdfResult } from './parser.js';
+import {
+  buildApkJsonBundle,
+  groupFilesIntoVillages,
+  ParsedFileEntry,
+  VillageGroupConfig,
+} from './exporter.js';
+
+export interface PdfParseProgress {
+  fileIndex: number;
+  totalFiles: number;
+  fileName: string;
+  currentPage: number;
+  totalPages: number;
+  percent: number;
+}
+
+export interface StagedPdfFile extends ParsedFileEntry {
+  genderOverride: 'পুরুষ' | 'মহিলা';
+  voterCount: number;
+  activeCount: number;
+}
+
+let pdfjsPromise: Promise<any> | null = null;
+
+function resolveAssetUrl(relativePath: string): string {
+  const clean = relativePath.replace(/^\.?\//, '');
+  if (typeof window === 'undefined') return `./${clean}`;
+  try {
+    return new URL(clean, window.location.href).href;
+  } catch {
+    return `./${clean}`;
+  }
+}
+
+/**
+ * Dynamically load the bundled offline PDF.js ES module & configure its local worker.
+ */
+export async function loadPdfJs(): Promise<any> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = (async () => {
+      const moduleUrl = resolveAssetUrl('vendor/pdf.min.js');
+      const workerUrl = resolveAssetUrl('vendor/pdf.worker.min.js');
+      // Use dynamic import with @vite-ignore so Vite preserves the runtime asset URL
+      const pdfjsLib = await import(/* @vite-ignore */ moduleUrl);
+      if (pdfjsLib?.GlobalWorkerOptions) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+      }
+      return pdfjsLib;
+    })().catch((err) => {
+      pdfjsPromise = null;
+      throw err;
+    });
+  }
+  return pdfjsPromise;
+}
+
+/**
+ * Parse one or more EC voter list PDF files completely offline in the browser/WebView.
+ */
+export async function parsePdfFilesOffline(
+  files: File[],
+  options?: {
+    forcedGender?: 'পুরুষ' | 'মহিলা';
+    onProgress?: (progress: PdfParseProgress) => void;
+  }
+): Promise<StagedPdfFile[]> {
+  const pdfjsLib = await loadPdfJs();
+  const parsedEntries: StagedPdfFile[] = [];
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    const fileId = `pdf_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`;
+
+    options?.onProgress?.({
+      fileIndex: i,
+      totalFiles: files.length,
+      fileName: file.name,
+      currentPage: 0,
+      totalPages: 0,
+      percent: 2,
+    });
+
+    const arrayBuffer = await file.arrayBuffer();
+    const uint8 = new Uint8Array(arrayBuffer);
+
+    const loadingTask = pdfjsLib.getDocument({
+      data: uint8,
+      useSystemFonts: true,
+    });
+
+    let pdfDoc: any = null;
+    try {
+      pdfDoc = await loadingTask.promise;
+
+      const parsed: ParsedPdfResult = await parseVoterListPdf(
+        pdfDoc,
+        file.name,
+        fileId,
+        (curr, total) => {
+          const pct = total > 0 ? Math.round((curr / total) * 100) : 50;
+          options?.onProgress?.({
+            fileIndex: i,
+            totalFiles: files.length,
+            fileName: file.name,
+            currentPage: curr,
+            totalPages: total,
+            percent: pct,
+          });
+        }
+      );
+
+      const detectedGender =
+        options?.forcedGender ||
+        (parsed.meta?.gender === 'মহিলা'
+          ? 'মহিলা'
+          : parsed.meta?.gender === 'পুরুষ'
+          ? 'পুরুষ'
+          : 'পুরুষ');
+
+      const activeCount = parsed.voters.filter((v) => !v.isMigrated).length;
+
+      parsedEntries.push({
+        ...parsed,
+        genderOverride: detectedGender,
+        voterCount: parsed.voters.length,
+        activeCount,
+      });
+    } finally {
+      try {
+        if (pdfDoc && typeof pdfDoc.destroy === 'function') {
+          await pdfDoc.destroy();
+        }
+      } catch {
+        // ignore cleanup errors
+      }
+    }
+  }
+
+  return parsedEntries;
+}
+
+/**
+ * Group parsed PDF files into editable village configurations.
+ */
+export function buildVillageGroupsFromFiles(files: StagedPdfFile[]): VillageGroupConfig[] {
+  return groupFilesIntoVillages(files);
+}
+
+/**
+ * Convert grouped PDF files into prepared Voter[] records keyed by village display name.
+ */
+export function buildPreparedVillagesFromImport(
+  villageConfigs: VillageGroupConfig[],
+  parsedFiles: StagedPdfFile[],
+  includeMigrated = true
+): {
+  villagesMap: Record<string, Voter[]>;
+  summary: {
+    villageCount: number;
+    maleCount: number;
+    femaleCount: number;
+    migratedCount: number;
+    totalCount: number;
+  };
+} {
+  const bundle = buildApkJsonBundle(villageConfigs, parsedFiles, {
+    includeMigrated,
+    pretty: false,
+  });
+
+  const villagesMap: Record<string, Voter[]> = {};
+  let maleCount = 0;
+  let femaleCount = 0;
+  let migratedCount = 0;
+  let totalCount = 0;
+
+  for (const v of bundle.villages) {
+    const villageName = (v.info.name || v.folder || 'অজানা গ্রাম').trim();
+    const combinedRaw: Voter[] = [
+      ...(v.male as Voter[]).map((item) => ({
+        ...item,
+        gender: item.gender || 'পুরুষ',
+        villageName,
+        wardNo: item.wardNo || v.info.wardNo || undefined,
+      })),
+      ...(v.female as Voter[]).map((item) => ({
+        ...item,
+        gender: item.gender || 'মহিলা',
+        villageName,
+        wardNo: item.wardNo || v.info.wardNo || undefined,
+      })),
+    ];
+
+    const prepared = combinedRaw.map((item) => prepareVoter(item, villageName));
+    if (villagesMap[villageName]) {
+      villagesMap[villageName] = mergeVoterLists(villagesMap[villageName], prepared);
+    } else {
+      villagesMap[villageName] = prepared;
+    }
+
+    maleCount += v.stats.maleCount;
+    femaleCount += v.stats.femaleCount;
+    migratedCount += v.stats.migratedCount;
+    totalCount += v.stats.totalCount;
+  }
+
+  return {
+    villagesMap,
+    summary: {
+      villageCount: Object.keys(villagesMap).length,
+      maleCount,
+      femaleCount,
+      migratedCount,
+      totalCount,
+    },
+  };
+}
+
+function getVoterDedupKey(v: Voter): string {
+  const vid = toEnglishDigits(String(v.voterId || '')).replace(/\D/g, '');
+  if (vid) return `id:${vid}`;
+  const ser = toEnglishDigits(String(v.serialNo || '')).replace(/\D/g, '');
+  const gender = v._gender || v.gender || '';
+  return `s:${gender}:${ser}:${(v.name || '').trim()}`;
+}
+
+/**
+ * Merge two voter lists for the same village (e.g. Male PDF added first, Female PDF added later),
+ * deduplicating by voterId/serialNo and sorting by serialNo ascending.
+ */
+export function mergeVoterLists(existing: Voter[], incoming: Voter[]): Voter[] {
+  const byKey = new Map<string, Voter>();
+  for (const v of existing) {
+    byKey.set(getVoterDedupKey(v), v);
+  }
+  for (const v of incoming) {
+    byKey.set(getVoterDedupKey(v), v);
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => {
+    const gA = (a._gender || a.gender || '') === 'মহিলা' ? 1 : 0;
+    const gB = (b._gender || b.gender || '') === 'মহিলা' ? 1 : 0;
+    if (gA !== gB) return gA - gB;
+    const na = Number(toEnglishDigits(String(a.serialNo || '')).replace(/\D/g, '')) || 0;
+    const nb = Number(toEnglishDigits(String(b.serialNo || '')).replace(/\D/g, '')) || 0;
+    return na - nb;
+  });
+}
+
+/**
+ * Merge newly imported villages into existing villages map.
+ */
+export function mergeVillagesData(
+  existing: Record<string, Voter[]>,
+  incoming: Record<string, Voter[]>
+): Record<string, Voter[]> {
+  const merged: Record<string, Voter[]> = { ...existing };
+  for (const [villageName, incomingList] of Object.entries(incoming)) {
+    if (merged[villageName] && merged[villageName].length > 0) {
+      merged[villageName] = mergeVoterLists(merged[villageName], incomingList);
+    } else {
+      merged[villageName] = incomingList;
+    }
+  }
+  return merged;
+}

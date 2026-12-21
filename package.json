@@ -1,0 +1,35 @@
+{
+  "name": "offline-voter-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && cp public/icon*.png public/logo.png public/manifest.json public/candidate-default.jpg public/symbol-default.png public/candidate-ataur.jpg public/symbol-horse.png dist/assets/ 2>/dev/null || true && cp public/404.html dist/404.html 2>/dev/null || true && rm -rf dist/assets/aistudio dist/villages 2>/dev/null || true && touch dist/.nojekyll",
+    "build:android-assets": "npm run build && rm -rf android/app/src/main/assets/public && mkdir -p android/app/src/main/assets/public && cp -r dist/* android/app/src/main/assets/public/ && rm -rf android/app/src/main/assets/public/villages",
+    "start": "vite preview",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase": "^13.1.0",
+    "lucide-react": "^1.61.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/web-bluetooth": "^0.0.22",
+    "@vitejs/plugin-react": "^6.1.2",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  }
+}

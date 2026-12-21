@@ -1,0 +1,37 @@
+{
+  "name": "হোগলাবুনিয়া ভোটার তালিকা",
+  "short_name": "হোগলাবুনিয়া ভোটার",
+  "description": "হোগলাবুনিয়া ইউনিয়ন ভোটার তালিকা ও নির্বাচনী স্লিপ অ্যাপ্লিকেশন",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5fbf7",
+  "theme_color": "#006b54",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "1449x1536",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Android build artifacts (keep source, signing keys & wrapper config)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+sessions.json
+admin_config.json
+users.json
+shared_annotations.json
+
+# Offline APK build outputs
+*.apk
+android/app/build/
+android/.gradle/
+android/local.properties

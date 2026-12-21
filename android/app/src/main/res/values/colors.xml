@@ -1,0 +1,8 @@
+<resources>
+    <color name="primary">#006B54</color>
+    <color name="primary_dark">#00513F</color>
+    <color name="accent">#006B54</color>
+    <color name="background">#F5FBF7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="status_bar">#006B54</color>
+</resources>

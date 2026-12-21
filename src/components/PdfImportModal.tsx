@@ -19,6 +19,7 @@ import {
   buildPreparedVillagesFromImport,
   buildVillageGroupsFromFiles,
   parsePdfFilesOffline,
+  PdfImportSummary,
   PdfParseProgress,
   StagedPdfFile,
 } from '../lib/pdfImporter/pdfImportService';
@@ -30,13 +31,7 @@ interface PdfImportModalProps {
   existingVillageNames: string[];
   onImportComplete: (
     importedVillages: Record<string, Voter[]>,
-    summary: {
-      villageCount: number;
-      maleCount: number;
-      femaleCount: number;
-      migratedCount: number;
-      totalCount: number;
-    }
+    summary: PdfImportSummary
   ) => Promise<void> | void;
   showToast?: (msg: string) => void;
 }
@@ -57,6 +52,9 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [progress, setProgress] = useState<PdfParseProgress | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  const stagedFilesRef = useRef<StagedPdfFile[]>([]);
+  stagedFilesRef.current = stagedFiles;
 
   const multiInputRef = useRef<HTMLInputElement | null>(null);
   const maleInputRef = useRef<HTMLInputElement | null>(null);
@@ -115,11 +113,9 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
         );
       }
 
-      setStagedFiles((prev) => {
-        const next = [...prev, ...parsed];
-        setVillageConfigs((prevCfg) => rebuildGroups(next, prevCfg));
-        return next;
-      });
+      const nextFiles = [...stagedFilesRef.current, ...parsed];
+      setStagedFiles(nextFiles);
+      setVillageConfigs((prevCfg) => rebuildGroups(nextFiles, prevCfg));
     } catch (err: any) {
       console.error('Offline PDF parse error:', err);
       setErrorText(
@@ -145,11 +141,9 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
   };
 
   const handleRemoveFile = (fileId: string) => {
-    setStagedFiles((prev) => {
-      const next = prev.filter((f) => f.fileId !== fileId);
-      setVillageConfigs((prevCfg) => rebuildGroups(next, prevCfg));
-      return next;
-    });
+    const nextFiles = stagedFilesRef.current.filter((f) => f.fileId !== fileId);
+    setStagedFiles(nextFiles);
+    setVillageConfigs((prevCfg) => rebuildGroups(nextFiles, prevCfg));
   };
 
   const handleUpdateVillageField = (

@@ -27,7 +27,10 @@ export interface BuiltApkVillage {
   stats: {
     maleCount: number;
     femaleCount: number;
+    activeMaleCount: number;
+    activeFemaleCount: number;
     migratedCount: number;
+    activeTotalCount: number;
     totalCount: number;
   };
 }

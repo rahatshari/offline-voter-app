@@ -28,7 +28,7 @@ const EC_GLYPH_MAP = {
   '\u0085': 'ড্', // bn_half_Da
   '\u0086': 'ঢ্', // bn_half_Dha
   '\u0087': 'ণ্', // bn_half_Na
-  '\u0088': 'ত্‍', // bn_khanda_ta
+  '\u0088': 'ৎ', // bn_khanda_ta
   '\u0089': 'থ্', // bn_half_tha
   '\u008A': 'দ্', // bn_half_da
   '\u008B': 'ধ্', // bn_half_dha
@@ -73,8 +73,8 @@ const EC_GLYPH_MAP = {
   '\u00B2': 'ঞ়', // bn_ny_nukta
   '\u00B3': 'ট়', // bn_T_nukta
   '\u00B4': 'ঠ়', // bn_Th_nukta
-  '\u00B5': 'ড়', // bn_D_nukta
-  '\u00B6': 'ঢ়', // bn_Dh_nukta
+  '\u00B5': 'ড়', // bn_D_nukta
+  '\u00B6': 'ঢ়', // bn_Dh_nukta
   '\u00B7': 'ণ়', // bn_N_nukta
   '\u00B8': 'ত়', // bn_t_nukta
   '\u00B9': 'থ়', // bn_th_nukta
@@ -86,7 +86,7 @@ const EC_GLYPH_MAP = {
   '\u00BF': 'ব়', // bn_b_nukta
   '\u00C0': 'ভ়', // bn_bh_nukta
   '\u00C1': 'ম়', // bn_m_nukta
-  '\u00C2': 'য়', // bn_y_nukta
+  '\u00C2': 'য়', // bn_y_nukta
   '\u00C3': 'র়', // bn_r_nukta
   '\u00C4': 'ল়', // bn_l_nukta
   '\u00C5': 'শ়', // bn_sh_nukta
@@ -331,13 +331,22 @@ const PHALA_MAP = {
 
 const BN_CONSONANT_RE = /^[\u0995-\u09B9\u09DC-\u09DF]/;
 
+function canonicalizeBanglaUnicode(str) {
+  if (!str) return '';
+  return str
+    .replace(/\u09AF\u09BC/g, 'য়')
+    .replace(/\u09A1\u09BC/g, 'ড়')
+    .replace(/\u09A2\u09BC/g, 'ঢ়')
+    .replace(/\u09A4\u09CD\u200D/g, 'ৎ');
+}
+
 /**
  * Detect whether a string uses the EC visual-order Bangla encoding.
  */
 export function isEcEncodedBangla(str) {
   if (!str) return false;
   if (/[\u0079-\u01A9]/.test(str)) return true;
-  if (/(?:^|[\s:.,(\/\-\u09BE-\u09CC])[\u09BF\u09C7\u09C8][\u0995-\u09B9\u09DC-\u09DF]/.test(str)) return true;
+  if (/(?:^|[\s:.,(\/\-\u0982-\u0994\u09BE-\u09CC\u09CE])[\u09BF\u09C7\u09C8][\u0995-\u09B9\u09DC-\u09DF]/.test(str)) return true;
   return false;
 }
 
@@ -347,11 +356,11 @@ export function isEcEncodedBangla(str) {
 export function decodeEcBangla(raw, forceDecode = false) {
   if (!raw) return '';
   if (!forceDecode && !isEcEncodedBangla(raw)) {
-    return raw.replace(/\u25CC\u09CD?/g, '');
+    return canonicalizeBanglaUnicode(raw.replace(/\u25CC\u09CD?/g, ''));
   }
 
-  // Step 1: Strip dotted circle (+ optional stray hasanta) artifacts
-  const s = raw.replace(/\u25CC\u09CD?/g, '');
+  // Step 1: Strip dotted circle (+ optional stray hasanta) artifacts & unify decomposed nuktas
+  const s = canonicalizeBanglaUnicode(raw.replace(/\u25CC\u09CD?/g, ''));
 
   // Step 2: Tokenize into units
   const rawTokens = [];
@@ -371,19 +380,27 @@ export function decodeEcBangla(raw, forceDecode = false) {
       rawTokens.push({ type: 'base', val: EC_GLYPH_MAP[ch] });
       i++;
     } else if (BN_CONSONANT_RE.test(ch)) {
-      // Collect full consonant cluster (C + hasanta + C ...)
+      // Collect full consonant cluster (C [+ nukta] + hasanta + C [+ nukta] ...)
       let cluster = ch;
       i++;
+      if (i < s.length && s[i] === '\u09BC') {
+        cluster += s[i];
+        i++;
+      }
       while (i < s.length && s[i] === '\u09CD' && i + 1 < s.length && BN_CONSONANT_RE.test(s[i + 1])) {
         cluster += s[i] + s[i + 1];
         i += 2;
+        if (i < s.length && s[i] === '\u09BC') {
+          cluster += s[i];
+          i++;
+        }
       }
       // Also attach trailing hasanta if immediately followed by a mapped base/conjunct
       if (i < s.length && s[i] === '\u09CD') {
         cluster += s[i];
         i++;
       }
-      rawTokens.push({ type: 'base', val: cluster });
+      rawTokens.push({ type: 'base', val: canonicalizeBanglaUnicode(cluster) });
     } else if (ch === '\u09BE' || ch === '\u09D7') {
       // া or ৗ (combines with preceding ে to form ো or ৌ)
       rawTokens.push({ type: 'post_vowel_part', val: ch });
@@ -481,10 +498,10 @@ export function decodeEcBangla(raw, forceDecode = false) {
     }
   }
 
-  let result = out.map(x => x.val).join('');
+  let result = canonicalizeBanglaUnicode(out.map(x => x.val).join(''));
 
   result = result
-    .replace(/([ক-হড়ঢ়য়])\u0981/g, '$1ঁ')
+    .replace(/([ক-হড়ঢ়য়])\u0981/g, '$1ঁ')
     .replace(/খঁান/g, 'খাঁন')
     .replace(/খঁা/g, 'খাঁ')
     .replace(/চঁান/g, 'চাঁন')
@@ -508,7 +525,7 @@ export function toBengaliDigits(str) {
 
 export function normalizeForSearch(str) {
   if (!str) return '';
-  return toEnglishDigits(String(str))
+  return canonicalizeBanglaUnicode(toEnglishDigits(String(str)).normalize('NFC'))
     .toLowerCase()
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/\s+/g, ' ')

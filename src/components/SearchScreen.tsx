@@ -13,6 +13,7 @@ import {
   Clock,
   CreditCard,
   Download,
+  FolderPlus,
   Hash,
   Heart,
   History,
@@ -88,7 +89,8 @@ interface SearchScreenProps {
   onBack: () => void;
   onOpenAnalytics?: (village?: string) => void;
   onOpenSlipModal?: (voter?: Voter | null) => void;
-  onLogoutClick: () => void;
+  onOpenPdfImport?: () => void;
+  onLogoutClick?: () => void;
   showToast: (msg: string) => void;
   onStateChange?: (search: AppSearchFilters, settings: AppSettings) => void;
 }
@@ -235,6 +237,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   onBack,
   onOpenAnalytics,
   onOpenSlipModal,
+  onOpenPdfImport,
   onLogoutClick,
   showToast,
   onStateChange,
@@ -795,19 +798,39 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                       </button>
                     )}
 
-                    <hr className="border-[var(--md-outline-variant)]/50 my-1" />
+                    {onOpenPdfImport && (
+                      <>
+                        <hr className="border-[var(--md-outline-variant)]/50 my-1" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowMoreMenu(false);
+                            onOpenPdfImport();
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl m3-tonal-container text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <FolderPlus className="w-3.5 h-3.5" />
+                          <span>PDF থেকে গ্রাম যোগ করুন</span>
+                        </button>
+                      </>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        onLogoutClick();
-                      }}
-                      className="w-full px-3 py-2.5 rounded-xl bg-[var(--md-error-container)]/60 hover:bg-[var(--md-error-container)] text-[var(--md-on-error-container)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>লগআউট করুন</span>
-                    </button>
+                    {onLogoutClick && (
+                      <>
+                        <hr className="border-[var(--md-outline-variant)]/50 my-1" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowMoreMenu(false);
+                            onLogoutClick();
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl bg-[var(--md-error-container)]/60 hover:bg-[var(--md-error-container)] text-[var(--md-on-error-container)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>লগআউট করুন</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </>
               )}

@@ -155,15 +155,6 @@ export function upsertVoterAnnotation(
   }
 
   saveVoterAnnotations(map);
-
-  if (typeof window !== 'undefined') {
-    import('./cloudStore')
-      .then(({ pushSharedVoterAnnotation }) =>
-        pushSharedVoterAnnotation(key, isEmpty ? null : merged)
-      )
-      .catch(() => null);
-  }
-
   return map;
 }
 
@@ -241,13 +232,6 @@ export function importTrackerBackupJson(jsonText: string): {
       }
     }
     saveVoterAnnotations(merged);
-    if (typeof window !== 'undefined') {
-      import('./cloudStore')
-        .then(({ pushBatchSharedVoterAnnotations }) =>
-          pushBatchSharedVoterAnnotations(merged)
-        )
-        .catch(() => null);
-    }
     return { success: true, count };
   } catch {
     return { success: false, count: 0, error: 'ফাইলটি পড়া সম্ভব হয়নি' };

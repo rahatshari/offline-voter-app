@@ -198,8 +198,7 @@ export const App: React.FC = () => {
       importedVillages: Record<string, Voter[]>,
       summary: {
         villageCount: number;
-        maleCount: number;
-        femaleCount: number;
+        activeTotalCount: number;
         migratedCount: number;
         totalCount: number;
       }
@@ -209,17 +208,23 @@ export const App: React.FC = () => {
       await persistVillagesOffline(merged);
 
       const importedNames = Object.keys(importedVillages);
+      const migSuffix =
+        summary.migratedCount > 0
+          ? ` (+${convertToBengaliNumbers(summary.migratedCount)} কর্তিত)`
+          : '';
       if (importedNames.length === 1) {
         showToast(
-          `"${importedNames[0]}" গ্রাম যোগ হয়েছে — মোট ${convertToBengaliNumbers(
-            summary.totalCount
-          )} জন ভোটার!`
+          `"${importedNames[0]}" গ্রাম যোগ হয়েছে — ${convertToBengaliNumbers(
+            summary.activeTotalCount
+          )} জন সক্রিয় ভোটার${migSuffix}!`
         );
       } else {
         showToast(
           `${convertToBengaliNumbers(
             summary.villageCount
-          )} টি গ্রাম যোগ হয়েছে — মোট ${convertToBengaliNumbers(summary.totalCount)} জন ভোটার!`
+          )} টি গ্রাম যোগ হয়েছে — ${convertToBengaliNumbers(
+            summary.activeTotalCount
+          )} জন সক্রিয় ভোটার${migSuffix}!`
         );
       }
     },
@@ -534,7 +539,7 @@ export const App: React.FC = () => {
               onBack={handleBackToHome}
               onOpenAnalytics={handleOpenAnalytics}
               onOpenSlipModal={handleOpenSlipModal}
-              onLogoutClick={() => {}}
+              onOpenPdfImport={() => setIsPdfImportOpen(true)}
               showToast={showToast}
               onStateChange={handleStateChange}
             />

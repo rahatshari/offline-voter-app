@@ -137,9 +137,13 @@ function deduplicateVoters(voters) {
   const seen = new Set();
   const out = [];
   for (const v of voters) {
-    const key = v.voterId
-      ? `id:${toEnglishDigits(v.voterId)}`
-      : `s:${toEnglishDigits(v.serialNo)}:${v.name}`;
+    const serialNum = Number(toEnglishDigits(v.serialNo || '').replace(/\D/g, '')) || 0;
+    const vid = toEnglishDigits(v.voterId || '').replace(/\D/g, '');
+    const gender = (v.gender || '').trim();
+    const name = (v.name || '').trim();
+    // Only deduplicate exact duplicate rows (e.g. same PDF uploaded twice).
+    // Real EC PDFs occasionally print duplicate voterIds on consecutive serial numbers for different people!
+    const key = `${gender}:${serialNum}:${vid}:${name}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(v);
@@ -208,7 +212,6 @@ export function buildApkJsonBundle(villageConfigs, parsedFiles, options = {}) {
 
     const maleList = [];
     const femaleList = [];
-    let migratedCount = 0;
 
     for (const fileId of cfg.fileIds || []) {
       const parsedFile = fileMap.get(fileId);
@@ -226,8 +229,6 @@ export function buildApkJsonBundle(villageConfigs, parsedFiles, options = {}) {
           gender: effectiveGender
         });
 
-        if (record._isMigrated) migratedCount++;
-
         if (effectiveGender === 'মহিলা') {
           femaleList.push(record);
         } else {
@@ -238,6 +239,9 @@ export function buildApkJsonBundle(villageConfigs, parsedFiles, options = {}) {
 
     const male = sortBySerial(deduplicateVoters(maleList));
     const female = sortBySerial(deduplicateVoters(femaleList));
+    const activeMaleCount = male.filter(v => !v._isMigrated).length;
+    const activeFemaleCount = female.filter(v => !v._isMigrated).length;
+    const migratedCount = (male.length - activeMaleCount) + (female.length - activeFemaleCount);
 
     const info = {
       name: villageName,
@@ -254,7 +258,10 @@ export function buildApkJsonBundle(villageConfigs, parsedFiles, options = {}) {
       stats: {
         maleCount: male.length,
         femaleCount: female.length,
+        activeMaleCount,
+        activeFemaleCount,
         migratedCount,
+        activeTotalCount: activeMaleCount + activeFemaleCount,
         totalCount: male.length + female.length
       }
     });

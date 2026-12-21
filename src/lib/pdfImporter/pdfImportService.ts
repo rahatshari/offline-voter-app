@@ -1,5 +1,5 @@
 import { Voter } from '../../types';
-import { prepareVoter } from '../bengaliUtils';
+import { prepareVoter, resolveVillagePollingCenter, resolveVillageWardNo } from '../bengaliUtils';
 import { toEnglishDigits } from './decoder.js';
 import { parseVoterListPdf, ParsedPdfResult } from './parser.js';
 import {
@@ -24,6 +24,17 @@ export interface StagedPdfFile extends ParsedFileEntry {
   activeCount: number;
 }
 
+export interface PdfImportSummary {
+  villageCount: number;
+  maleCount: number;
+  femaleCount: number;
+  activeMaleCount: number;
+  activeFemaleCount: number;
+  migratedCount: number;
+  activeTotalCount: number;
+  totalCount: number;
+}
+
 let pdfjsPromise: Promise<any> | null = null;
 
 function resolveAssetUrl(relativePath: string): string {
@@ -44,7 +55,6 @@ export async function loadPdfJs(): Promise<any> {
     pdfjsPromise = (async () => {
       const moduleUrl = resolveAssetUrl('vendor/pdf.min.js');
       const workerUrl = resolveAssetUrl('vendor/pdf.worker.min.js');
-      // Use dynamic import with @vite-ignore so Vite preserves the runtime asset URL
       const pdfjsLib = await import(/* @vite-ignore */ moduleUrl);
       if (pdfjsLib?.GlobalWorkerOptions) {
         pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -144,10 +154,34 @@ export async function parsePdfFilesOffline(
 }
 
 /**
- * Group parsed PDF files into editable village configurations.
+ * Group parsed PDF files into editable village configurations, auto-filling wardNo & pollingCenter
+ * from EC voter area codes when the PDF lacked a cover page.
  */
 export function buildVillageGroupsFromFiles(files: StagedPdfFile[]): VillageGroupConfig[] {
-  return groupFilesIntoVillages(files);
+  const fileMap = new Map(files.map((f) => [f.fileId, f]));
+  const groups = groupFilesIntoVillages(files);
+
+  return groups.map((g) => {
+    let firstVoterNo = '';
+    for (const fid of g.fileIds) {
+      const f = fileMap.get(fid);
+      const sample = f?.voters?.find((v) => !v.isMigrated && v.voterNo);
+      if (sample?.voterNo) {
+        firstVoterNo = sample.voterNo;
+        break;
+      }
+    }
+
+    const wardNo = resolveVillageWardNo(g.name, g.wardNo, firstVoterNo) || g.wardNo;
+    const pollingCenter =
+      g.pollingCenter || resolveVillagePollingCenter(g.name, firstVoterNo) || '';
+
+    return {
+      ...g,
+      wardNo,
+      pollingCenter,
+    };
+  });
 }
 
 /**
@@ -159,13 +193,7 @@ export function buildPreparedVillagesFromImport(
   includeMigrated = true
 ): {
   villagesMap: Record<string, Voter[]>;
-  summary: {
-    villageCount: number;
-    maleCount: number;
-    femaleCount: number;
-    migratedCount: number;
-    totalCount: number;
-  };
+  summary: PdfImportSummary;
 } {
   const bundle = buildApkJsonBundle(villageConfigs, parsedFiles, {
     includeMigrated,
@@ -175,7 +203,10 @@ export function buildPreparedVillagesFromImport(
   const villagesMap: Record<string, Voter[]> = {};
   let maleCount = 0;
   let femaleCount = 0;
+  let activeMaleCount = 0;
+  let activeFemaleCount = 0;
   let migratedCount = 0;
+  let activeTotalCount = 0;
   let totalCount = 0;
 
   for (const v of bundle.villages) {
@@ -204,7 +235,10 @@ export function buildPreparedVillagesFromImport(
 
     maleCount += v.stats.maleCount;
     femaleCount += v.stats.femaleCount;
+    activeMaleCount += v.stats.activeMaleCount;
+    activeFemaleCount += v.stats.activeFemaleCount;
     migratedCount += v.stats.migratedCount;
+    activeTotalCount += v.stats.activeTotalCount;
     totalCount += v.stats.totalCount;
   }
 
@@ -214,23 +248,31 @@ export function buildPreparedVillagesFromImport(
       villageCount: Object.keys(villagesMap).length,
       maleCount,
       femaleCount,
+      activeMaleCount,
+      activeFemaleCount,
       migratedCount,
+      activeTotalCount,
       totalCount,
     },
   };
 }
 
-function getVoterDedupKey(v: Voter): string {
+/**
+ * Composite deduplication key that preserves distinct voters even when EC PDFs print
+ * the same 12-digit voterId on different serial numbers or across Male vs Female PDFs,
+ * while still deduplicating exact duplicate rows if the same PDF is imported twice.
+ */
+export function getVoterDedupKey(v: Voter): string {
+  const gender = (v._gender || v.gender || '').trim();
+  const serialNum = Number(toEnglishDigits(String(v.serialNo || '')).replace(/\D/g, '')) || 0;
   const vid = toEnglishDigits(String(v.voterId || '')).replace(/\D/g, '');
-  if (vid) return `id:${vid}`;
-  const ser = toEnglishDigits(String(v.serialNo || '')).replace(/\D/g, '');
-  const gender = v._gender || v.gender || '';
-  return `s:${gender}:${ser}:${(v.name || '').trim()}`;
+  const name = (v.name || '').trim();
+  return `${gender}:${serialNum}:${vid}:${name}`;
 }
 
 /**
  * Merge two voter lists for the same village (e.g. Male PDF added first, Female PDF added later),
- * deduplicating by voterId/serialNo and sorting by serialNo ascending.
+ * deduplicating only exact duplicate rows and sorting by gender then serialNo ascending.
  */
 export function mergeVoterLists(existing: Voter[], incoming: Voter[]): Voter[] {
   const byKey = new Map<string, Voter>();

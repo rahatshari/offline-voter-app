@@ -37,7 +37,7 @@ export const InAppDownloadManagerPanel: React.FC<InAppDownloadManagerPanelProps>
   const isCancelled = status === 'cancelled';
 
   const displayPercent = isCompleted ? 100 : Math.max(0, Math.min(100, percent || 0));
-  const displayFileName = fileName || `Hoglabunia-Voter-App-v${versionName}.apk`;
+  const displayFileName = fileName || `Offline-Voter-App-v${versionName}.apk`;
 
   return (
     <div

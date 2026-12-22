@@ -1,12 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
 import {
   ApkDownloadState,
   AppUpdatePreferences,
   RemoteReleaseInfo,
 } from '../types';
-import { auth } from '../lib/firebase';
-import { subscribeCloudAppRelease } from '../lib/cloudStore';
 import { convertToBengaliNumbers } from '../lib/bengaliUtils';
 import {
   checkForAppUpdates,
@@ -20,7 +17,6 @@ import {
   isRemoteVersionNewer,
   loadPendingUpdateCache,
   loadUpdatePrefs,
-  normalizeVersionJson,
   pickNewestRemoteRelease,
   refreshWebAppCachesAndReload,
   saveUpdatePrefs,
@@ -104,87 +100,12 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
     });
   }, []);
 
-  // Real-time Firebase RTDB `/app_release` stream (never overrides a newer GitHub release!)
-  useEffect(() => {
-    let unsubRelease: (() => void) | null = null;
-
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      if (unsubRelease) {
-        unsubRelease();
-        unsubRelease = null;
-      }
-      if (!user) return;
-
-      unsubRelease = subscribeCloudAppRelease(async (rawRel) => {
-        if (!rawRel) return;
-        const installed = await getInstalledAppVersion();
-        const normalized = normalizeVersionJson(rawRel, installed.repo);
-        if (!normalized) return;
-
-        setCurrentVersionCode(installed.versionCode);
-        setCurrentVersionName(installed.versionName);
-        setIsAndroidNative(installed.isAndroidNative);
-
-        if (
-          isRemoteVersionNewer(
-            normalized.versionCode,
-            normalized.versionName,
-            installed.versionCode,
-            installed.versionName
-          )
-        ) {
-          let mergedTarget: RemoteReleaseInfo = normalized;
-          setUpdateInfo((prev) => {
-            const best = pickNewestRemoteRelease([prev, normalized]) || normalized;
-            mergedTarget = best;
-            return best;
-          });
-          setNowTick(Date.now());
-          const latestPrefs = loadUpdatePrefs();
-          setPrefs(latestPrefs);
-
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(
-              new CustomEvent('voter_update_availability', {
-                detail: { hasUpdate: true, versionName: mergedTarget.versionName },
-              })
-            );
-          }
-
-          const grace = getUpdateGraceStatus({
-            remote: mergedTarget,
-            installedCode: installed.versionCode,
-            installedName: installed.versionName,
-            now: Date.now(),
-          });
-
-          if (
-            grace.isMandatory ||
-            shouldShowAutoUpdatePopup({
-              remote: mergedTarget,
-              prefs: latestPrefs,
-              globalAutoUpdateEnabled,
-              sessionDismissedVersion: getSessionDismissedVersion(),
-            })
-          ) {
-            triggerUpdateNotifications(mergedTarget, latestPrefs);
-          }
-        }
-      });
-    });
-
-    return () => {
-      unsubAuth();
-      if (unsubRelease) unsubRelease();
-    };
-  }, [globalAutoUpdateEnabled]);
-
-  // Live 15-second clock ticker to update 3-hour grace countdown & enforce mandatory lock smoothly
+  // Live 10-second clock ticker to update 1-hour grace countdown & enforce mandatory lock smoothly
   useEffect(() => {
     if (!updateInfo) return;
     const ticker = setInterval(() => {
       setNowTick(Date.now());
-    }, 15000);
+    }, 10000);
     return () => clearInterval(ticker);
   }, [updateInfo]);
 
@@ -243,7 +164,7 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
               versionName: updateInfo.versionName,
               apkUrl: updateInfo.apkUrl,
               percent: 100,
-              fileName: `Hoglabunia-Voter-App-v${updateInfo.versionName}.apk`,
+              fileName: `Offline-Voter-App-v${updateInfo.versionName}.apk`,
             };
           });
         }
@@ -442,7 +363,7 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
     const controller = new AbortController();
     webDownloadAbortRef.current = controller;
 
-    const fileName = `Hoglabunia-Voter-App-v${updateInfo.versionName}.apk`;
+    const fileName = `Offline-Voter-App-v${updateInfo.versionName}.apk`;
     setUpdateStatusText('⬇️ অ্যাপের ভেতরেই APK ডাউনলোড শুরু হচ্ছে...');
     setDownloadState({
       ...createInitialDownloadState(updateInfo.versionName, updateInfo.apkUrl),
@@ -603,12 +524,12 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
     if (downloadState.blobUrl) {
       triggerBlobSave(
         downloadState.blobUrl,
-        downloadState.fileName || `Hoglabunia-Voter-App-v${updateInfo.versionName}.apk`
+        downloadState.fileName || `Offline-Voter-App-v${updateInfo.versionName}.apk`
       );
     } else {
       const a = document.createElement('a');
       a.href = updateInfo.apkUrl;
-      a.download = `Hoglabunia-Voter-App-v${updateInfo.versionName}.apk`;
+      a.download = `Offline-Voter-App-v${updateInfo.versionName}.apk`;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       document.body.appendChild(a);
@@ -631,10 +552,20 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
     }
   };
 
-  const handleDisableAutoUpdateFromBanner = () => {
-    handleUpdatePrefs({ autoCheckEnabled: false, autoNotifyEnabled: false });
-    handleDismiss();
-  };
+  const handleCloseAppNow = useCallback(() => {
+    const native = getAndroidNativeBridge();
+    if (native && typeof native.closeApp === 'function') {
+      try {
+        native.closeApp();
+        return;
+      } catch {
+        // ignore
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.close();
+    }
+  }, []);
 
   const graceStatus = getUpdateGraceStatus({
     remote: updateInfo,
@@ -646,6 +577,34 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
   const showMandatoryLock = Boolean(updateInfo && graceStatus.hasUpdate && graceStatus.isMandatory);
   useLockBodyScroll(showMandatoryLock);
 
+  const isUpdating = downloadState.status === 'downloading';
+  const isUpdateActiveOrReady =
+    downloadState.status === 'downloading' || downloadState.status === 'completed';
+
+  // Auto-close countdown once 1-hour grace expires if user does not start updating
+  const AUTO_CLOSE_SECONDS = 15;
+  const [autoCloseSeconds, setAutoCloseSeconds] = useState<number>(AUTO_CLOSE_SECONDS);
+
+  useEffect(() => {
+    if (!showMandatoryLock || isUpdateActiveOrReady) {
+      setAutoCloseSeconds(AUTO_CLOSE_SECONDS);
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setAutoCloseSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          handleCloseAppNow();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [showMandatoryLock, isUpdateActiveOrReady, handleCloseAppNow]);
+
   const showFloatingBanner =
     !showMandatoryLock &&
     shouldShowAutoUpdatePopup({
@@ -655,18 +614,16 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
       sessionDismissedVersion: dismissedVersion,
     });
 
-  const isUpdating = downloadState.status === 'downloading';
-
   return (
     <>
-      {/* MANDATORY UPDATE FULL-SCREEN LOCK (Triggered strictly after 3-hour grace expires) */}
+      {/* MANDATORY UPDATE FULL-SCREEN LOCK (Triggered strictly after 1-hour grace expires) */}
       {showMandatoryLock && updateInfo && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="mandatory-update-title"
           data-testid="mandatory-update-lock"
-          className="fixed inset-0 z-[300] bg-slate-950/90 flex items-center justify-center p-4 overflow-y-auto overscroll-contain"
+          className="fixed inset-0 z-[300] bg-slate-950/95 flex items-center justify-center p-4 overflow-y-auto overscroll-contain"
         >
           <div className="w-full max-w-md bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl shadow-2xl border-2 border-red-400/60 p-5 sm:p-6 space-y-4">
             <div className="flex items-start gap-3">
@@ -675,7 +632,7 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
               </div>
               <div>
                 <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-red-500 text-white px-2.5 py-0.5 rounded-md">
-                  বাধ্যতামূলক আপডেট (৩ ঘণ্টা সময় শেষ)
+                  বাধ্যতামূলক আপডেট (১ ঘণ্টা সময় শেষ)
                 </span>
                 <h2
                   id="mandatory-update-title"
@@ -689,6 +646,16 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
                 </p>
               </div>
             </div>
+
+            {!isUpdateActiveOrReady && (
+              <div className="bg-red-500/20 border border-red-400/50 text-red-100 rounded-2xl px-3.5 py-2.5 text-xs font-bold leading-relaxed">
+                ⏳ আপডেট শুরু না করলে{' '}
+                <span className="text-amber-300 font-black">
+                  {convertToBengaliNumbers(autoCloseSeconds)} সেকেন্ড
+                </span>{' '}
+                পর অ্যাপ অটোমেটিক বন্ধ হয়ে যাবে। আপডেট সম্পন্ন করলে আবার চালাতে পারবেন।
+              </div>
+            )}
 
             <div className="bg-white/5 border border-white/10 rounded-2xl p-3 text-xs text-indigo-100 leading-relaxed max-h-28 overflow-y-auto">
               {updateInfo.releaseNotes}
@@ -723,7 +690,15 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
                 {isChecking ? '⏳ চেক হচ্ছে...' : '🔄 ভার্সন পুনরায় যাচাই'}
               </button>
 
-              {!isAndroidNative && (
+              {isAndroidNative ? (
+                <button
+                  type="button"
+                  onClick={handleCloseAppNow}
+                  className="px-3 py-2 rounded-xl bg-red-500/25 hover:bg-red-500/40 border border-red-400/40 text-[11px] font-bold text-red-100 cursor-pointer transition"
+                >
+                  🚪 অ্যাপ বন্ধ করুন
+                </button>
+              ) : (
                 <button
                   type="button"
                   onClick={() => refreshWebAppCachesAndReload()}
@@ -737,7 +712,7 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
         </div>
       )}
 
-      {/* NON-BLOCKING FLOATING BANNER DURING 3-HOUR GRACE PERIOD */}
+      {/* NON-BLOCKING FLOATING BANNER DURING 1-HOUR GRACE PERIOD */}
       {!isSettingsOpen && showFloatingBanner && updateInfo && (
         <div
           role="region"
@@ -778,7 +753,7 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
             </div>
 
             <p className="text-[11px] text-amber-100/95 bg-amber-500/10 border border-amber-400/25 rounded-xl px-2.5 py-1.5 font-semibold">
-              ℹ️ ৩ ঘণ্টা পর্যন্ত আপডেট ছাড়া চালানো যাবে; এরপর অ্যাপ চালিয়ে যেতে আপডেট বাধ্যতামূলক হবে।
+              ℹ️ ১ ঘণ্টার মধ্যে আপডেট না করলে অ্যাপ অটোমেটিক বন্ধ হয়ে যাবে; আপডেট করলে আবার চালাতে পারবেন।
             </p>
 
             {/* Show compact in-app download progress right on the banner if download started or completed */}
@@ -799,14 +774,6 @@ export const AppUpdateBanner: React.FC<AppUpdateBannerProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleDisableAutoUpdateFromBanner}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-red-500/30 text-[11px] font-bold text-indigo-200 hover:text-white cursor-pointer transition"
-                  title="অটো পপআপ বন্ধ করুন"
-                >
-                  🔕 পপআপ বন্ধ
-                </button>
                 <button
                   type="button"
                   onClick={() => setIsSettingsOpen(true)}

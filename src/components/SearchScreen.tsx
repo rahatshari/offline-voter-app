@@ -13,6 +13,8 @@ import {
   Clock,
   CreditCard,
   Download,
+  FileJson,
+  FileSpreadsheet,
   FolderPlus,
   Hash,
   Heart,
@@ -68,6 +70,7 @@ import {
   toggleVoterSupporter,
   toggleVoterVoted,
 } from '../lib/voterTrackerStore';
+import { downloadVillageCsv, downloadVillageJson } from '../lib/villageExportUtils';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
 import { VillageDropdownMenu, VillageMenuOption } from './VillageDropdownMenu';
 import { VoterCard } from './VoterCard';
@@ -796,6 +799,44 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                         <BarChart3 className="w-4 h-4 text-[var(--md-primary)]" />
                         <span>গ্রামের ডাটা অ্যানালাইসিস</span>
                       </button>
+                    )}
+
+                    {voters.length > 0 && (
+                      <>
+                        <hr className="border-[var(--md-outline-variant)]/50 my-1" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowMoreMenu(false);
+                            const ok = downloadVillageJson(villageTitle || 'village', voters);
+                            showToast(
+                              ok
+                                ? `"${villageTitle}" এর JSON ফাইল ডাউনলোড হয়েছে!`
+                                : 'JSON ফাইল ডাউনলোড করা যায়নি।'
+                            );
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl hover:bg-[var(--md-surface-container-high)] text-xs font-bold flex items-center gap-2 cursor-pointer"
+                        >
+                          <FileJson className="w-4 h-4 text-indigo-600" />
+                          <span>JSON ফাইল ডাউনলোড</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowMoreMenu(false);
+                            const ok = downloadVillageCsv(villageTitle || 'village', voters);
+                            showToast(
+                              ok
+                                ? `"${villageTitle}" এর CSV ফাইল ডাউনলোড হয়েছে!`
+                                : 'CSV ফাইল ডাউনলোড করা যায়নি।'
+                            );
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl hover:bg-[var(--md-surface-container-high)] text-xs font-bold flex items-center gap-2 cursor-pointer"
+                        >
+                          <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                          <span>CSV ফাইল ডাউনলোড</span>
+                        </button>
+                      </>
                     )}
 
                     {onOpenPdfImport && (

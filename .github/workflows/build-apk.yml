@@ -45,6 +45,19 @@ jobs:
           npm install --no-audit --no-fund
           node node_modules/esbuild/install.js 2>/dev/null || true
 
+      - name: Generate Release version.json
+        run: |
+          cat <<EOF > public/version.json
+          {
+            "versionCode": ${{ steps.version.outputs.version_code }},
+            "versionName": "${{ steps.version.outputs.version_name }}",
+            "repo": "rahatshari/offline-voter-app",
+            "apkUrl": "https://github.com/rahatshari/offline-voter-app/releases/download/v${{ steps.version.outputs.version_name }}/Offline-Voter-App-v${{ steps.version.outputs.version_name }}.apk",
+            "releaseNotes": "ভার্সন v${{ steps.version.outputs.version_name }} — প্রতিটি গ্রামের JSON ও CSV ফাইল ডাউনলোড অপশন এবং অ্যাপের নিজস্ব ডাউনলোডারসহ ১ ঘণ্টার বাধ্যতামূলক অটো আপডেট।"
+          }
+          EOF
+          cp public/version.json version.json
+
       - name: Build Offline Web Assets for Android
         run: npm run build:android-assets
 
@@ -95,11 +108,13 @@ jobs:
           body: |
             ## অফলাইন ভোটার তালিকা (Offline Voter App) v${{ steps.version.outputs.version_name }}
             - ১০০% অফলাইন — কোনো ইন্টারনেট বা লগইন প্রয়োজন নেই
-            - প্রি-লোড কোনো গ্রামের ডাটা নেই
+            - প্রতিটি গ্রামের JSON ও CSV ফাইল ডাউনলোড করার সুবিধা (অন্য অ্যাপ বা Excel-এ ব্যবহারের জন্য)
+            - অ্যাপের নিজস্ব ইন-অ্যাপ ডাউনলোডার ও অটো আপডেট সিস্টেম (আপডেট আসার ১ ঘণ্টার মধ্যে আপডেট না করলে অ্যাপ অটোমেটিক বন্ধ হয়ে যাবে)
             - অ্যাপের ভেতর থেকেই পুরুষ ও মহিলা ভোটার তালিকা PDF যোগ করে সাথে সাথে ব্যবহার করা যাবে
             - স্মার্ট বাংলা সার্চ, ভয়েস সার্চ, অ্যানালাইটিক্স, ভোটার স্লিপ ও ব্লুটুথ থার্মাল প্রিন্ট সাপোর্ট
           files: |
             Offline-Voter-App-v${{ steps.version.outputs.version_name }}.apk
             Offline-Voter-App.apk
+            version.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

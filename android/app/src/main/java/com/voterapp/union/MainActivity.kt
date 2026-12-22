@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
 
     // WebViewAssetLoader serves assets from secure HTTPS origin to enable ES Modules & CORS without blank screen
     private val localAppUrl = "https://appassets.androidplatform.net/assets/public/index.html"
-    private val defaultLiveUrl = "https://rahatshari.github.io/hoglabunia-union-voter/"
+    private val defaultLiveUrl = "https://rahatshari.github.io/offline-voter-app/"
 
     // Auto-resume APK installation immediately after user enables "Allow from this source"
     private val installPermissionLauncher = registerForActivityResult(
@@ -1147,7 +1147,7 @@ class MainActivity : AppCompatActivity() {
         val safeVer = versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "latest" }
         val dir: File = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
         if (!dir.exists()) dir.mkdirs()
-        return File(dir, "Hoglabunia-Voter-App-v$safeVer.apk")
+        return File(dir, "Offline-Voter-App-v$safeVer.apk")
     }
 
     @Suppress("DEPRECATION")
@@ -1217,7 +1217,7 @@ class MainActivity : AppCompatActivity() {
      * Native Kotlin GitHub Release & CDN version.json Checker (Zero CORS, Zero Carrier API Rate Limit!)
      */
     fun checkLatestReleaseNativeAsync(repoSlug: String) {
-        val cleanRepo = repoSlug.trim().ifBlank { "rahatshari/hoglabunia-union-voter" }
+        val cleanRepo = repoSlug.trim().ifBlank { "rahatshari/offline-voter-app" }
         Thread {
             val resultJson = JSONObject()
             try {
@@ -1888,6 +1888,17 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 Log.e("VoterApp", "saveBase64File error", e)
                 false
+            }
+        }
+
+        @JavascriptInterface
+        fun closeApp() {
+            runOnUiThread {
+                try {
+                    finishAffinity()
+                } catch (e: Exception) {
+                    finish()
+                }
             }
         }
     }

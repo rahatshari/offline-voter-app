@@ -6,14 +6,14 @@ import {
 } from '../types';
 import { convertToBengaliNumbers } from './bengaliUtils';
 
-export const DEFAULT_REPO = 'rahatshari/hoglabunia-union-voter';
+export const DEFAULT_REPO = 'rahatshari/offline-voter-app';
 export const DEFAULT_LIVE_VERSION_URL =
-  'https://rahatshari.github.io/hoglabunia-union-voter/version.json';
+  'https://rahatshari.github.io/offline-voter-app/version.json';
 export const UPDATE_PREFS_STORAGE_KEY = 'voter_app_update_prefs_v1';
 export const UPDATE_DISMISSED_SESSION_KEY = 'dismissed_apk_update_version';
 export const UPDATE_FIRST_SEEN_STORAGE_KEY = 'voter_update_first_seen_v1';
 export const PENDING_UPDATE_CACHE_KEY = 'voter_pending_update_cache_v1';
-export const MANDATORY_UPDATE_GRACE_MS = 3 * 60 * 60 * 1000; // 3 hours grace period
+export const MANDATORY_UPDATE_GRACE_MS = 1 * 60 * 60 * 1000; // 1 hour grace period
 
 export const DEFAULT_UPDATE_PREFS: AppUpdatePreferences = {
   autoCheckEnabled: true,
@@ -194,19 +194,19 @@ export function normalizeGitHubRelease(
     apkAssets.find((a: any) =>
       String(a?.name || '')
         .toLowerCase()
-        .startsWith('hoglabunia-voter-app-v')
+        .startsWith('offline-voter-app-v')
     ) ||
     apkAssets.find((a: any) =>
       String(a?.name || '')
         .toLowerCase()
-        .startsWith('hoglabunia-voter-app')
+        .startsWith('offline-voter-app')
     ) ||
     apkAssets[0] ||
     assets[0];
 
   const rawApkUrl =
     preferredApkAsset?.browser_download_url ||
-    `https://github.com/${repoSlug}/releases/download/v${cleanVersionName}/Hoglabunia-Voter-App-v${cleanVersionName}.apk`;
+    `https://github.com/${repoSlug}/releases/download/v${cleanVersionName}/Offline-Voter-App-v${cleanVersionName}.apk`;
 
   return {
     versionCode: remoteCode,
@@ -249,7 +249,7 @@ export function normalizeVersionJson(
   const targetRepo = declaredRepo || String(repoSlug || DEFAULT_REPO).trim();
   const rawApkUrl =
     String(data.apkUrl || '').trim() ||
-    `https://github.com/${targetRepo}/releases/download/v${resolvedVer}/Hoglabunia-Voter-App-v${resolvedVer}.apk`;
+    `https://github.com/${targetRepo}/releases/download/v${resolvedVer}/Offline-Voter-App-v${resolvedVer}.apk`;
   return {
     versionCode: versionCode || parseVersionCodeFromTag(resolvedVer),
     versionName: resolvedVer,
@@ -490,37 +490,13 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
     return null;
   })();
 
-  const checkFirebaseRtdbTask = (async (): Promise<RemoteReleaseInfo | null> => {
-    try {
-      const [{ get, ref }, { database }] = await Promise.all([
-        import('firebase/database'),
-        import('./firebase'),
-      ]);
-      const TIMED_OUT = Symbol('timeout');
-      const snap = await Promise.race([
-        get(ref(database, 'app_release')),
-        new Promise<typeof TIMED_OUT>((resolve) => setTimeout(() => resolve(TIMED_OUT), 3200)),
-      ]);
-      if (snap !== TIMED_OUT) {
-        anyNetworkSucceeded = true;
-        if (snap && typeof (snap as any).exists === 'function' && (snap as any).exists()) {
-          return normalizeVersionJson((snap as any).val(), installed.repo);
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return null;
-  })();
-
-  const [nativeRel, ghApiRel, pagesRel, rtdbRel] = await Promise.all([
+  const [nativeRel, ghApiRel, pagesRel] = await Promise.all([
     checkNativeTask,
     checkGitHubApiTask,
     checkLivePagesTask,
-    checkFirebaseRtdbTask,
   ]);
 
-  const newestCandidate = pickNewestRemoteRelease([nativeRel, ghApiRel, pagesRel, rtdbRel]);
+  const newestCandidate = pickNewestRemoteRelease([nativeRel, ghApiRel, pagesRel]);
   const detectedRemote =
     newestCandidate &&
     isRemoteVersionNewer(
@@ -760,8 +736,8 @@ export function createInitialDownloadState(
     speedBps: 0,
     errorMessage: null,
     fileName: versionName
-      ? `Hoglabunia-Voter-App-v${versionName}.apk`
-      : 'Hoglabunia-Voter-App.apk',
+      ? `Offline-Voter-App-v${versionName}.apk`
+      : 'Offline-Voter-App.apk',
     blobUrl: null,
   };
 }

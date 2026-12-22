@@ -24,6 +24,7 @@ import { ThemeSettingsSheet } from './components/ThemeSettingsSheet';
 import { VoterDetailSheet, VoterDetailTab } from './components/VoterDetailSheet';
 import { VillageMenuOption } from './components/VillageDropdownMenu';
 import { PdfImportModal } from './components/PdfImportModal';
+import { AppUpdateBanner } from './components/AppUpdateBanner';
 import {
   loadVillagesFromOfflineCache,
   persistVillagesOffline,
@@ -303,6 +304,9 @@ export const App: React.FC = () => {
   // Android Hardware Back & Browser History Handler
   useEffect(() => {
     const handleBackAction = (): boolean => {
+      if (document.querySelector('[data-testid="mandatory-update-lock"]')) {
+        return true;
+      }
       if (isPdfImportOpen) {
         setIsPdfImportOpen(false);
         return true;
@@ -513,6 +517,7 @@ export const App: React.FC = () => {
               onOpenSlipModal={handleOpenSlipModal}
               onOpenThemeSettings={() => setIsThemeSheetOpen(true)}
               onOpenPdfImport={() => setIsPdfImportOpen(true)}
+              onOpenUpdateModal={() => window.dispatchEvent(new Event('voter_open_update_modal'))}
               onDeleteVillage={handleDeleteVillage}
               isOfflineMode={true}
               isAdmin={false}
@@ -644,6 +649,9 @@ export const App: React.FC = () => {
         voter={slipModalVoter}
         allVillages={villagesData}
       />
+
+      {/* Built-in Auto-Update & In-App Downloader (1-hour mandatory lock + auto-close) */}
+      <AppUpdateBanner globalAutoUpdateEnabled={true} />
 
       {/* Material 3 Snackbar Toast */}
       <Toast message={toastMessage} />

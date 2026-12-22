@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   ChevronRight,
   CreditCard,
+  FileJson,
+  FileSpreadsheet,
   FolderPlus,
   HardDrive,
   Hash,
@@ -41,6 +43,7 @@ import {
 } from '../lib/bengaliUtils';
 import { scoreBengaliFuzzyMatch } from '../lib/bengaliSearchUtils';
 import { getVoterUniqueKey } from '../lib/voterSlipUtils';
+import { downloadVillageCsv, downloadVillageJson } from '../lib/villageExportUtils';
 
 interface HomeScreenProps {
   userEmail: string | null;
@@ -740,7 +743,47 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2 flex-wrap justify-end">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const voters = directorySource[item.village] || [];
+                            const ok = downloadVillageJson(item.village, voters);
+                            if (showToast) {
+                              showToast(
+                                ok
+                                  ? `"${item.village}" গ্রামের JSON ফাইল ডাউনলোড হয়েছে!`
+                                  : 'JSON ফাইল ডাউনলোড করা যায়নি।'
+                              );
+                            }
+                          }}
+                          className="px-2 py-0.5 rounded-full bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition"
+                          title="এই গ্রামের JSON ফাইল ডাউনলোড করুন (অন্য অ্যাপে ব্যবহারের জন্য)"
+                        >
+                          <FileJson className="w-3 h-3" />
+                          <span>JSON</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const voters = directorySource[item.village] || [];
+                            const ok = downloadVillageCsv(item.village, voters);
+                            if (showToast) {
+                              showToast(
+                                ok
+                                  ? `"${item.village}" গ্রামের CSV ফাইল ডাউনলোড হয়েছে!`
+                                  : 'CSV ফাইল ডাউনলোড করা যায়নি।'
+                              );
+                            }
+                          }}
+                          className="px-2 py-0.5 rounded-full bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition"
+                          title="এই গ্রামের CSV ফাইল ডাউনলোড করুন (Excel বা অন্য অ্যাপে ব্যবহারের জন্য)"
+                        >
+                          <FileSpreadsheet className="w-3 h-3" />
+                          <span>CSV</span>
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {

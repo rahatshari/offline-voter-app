@@ -13,12 +13,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { Voter, VoterAnnotation, VoterViewMode } from '../types';
-import {
-  calculateAge,
-  convertToBengaliNumbers,
-  convertToEnglishNumbers,
-  isMigrated,
-} from '../lib/bengaliUtils';
+import { calculateAge, convertToEnglishNumbers, isMigrated } from '../lib/bengaliUtils';
 import { SUPPORT_TAGS_META } from '../lib/voterTrackerStore';
 import { VoterDetailTab } from './VoterDetailSheet';
 
@@ -184,144 +179,139 @@ export const VoterCard: React.FC<VoterCardProps> = ({
       }`}
     >
       {/* Top Header Row */}
-      <div className="flex items-start justify-between gap-2.5 pb-3 mb-3 border-b border-[var(--md-outline-variant)]/50">
-        <div
-          className="flex items-start gap-3 min-w-0 flex-1 cursor-pointer group"
-          onClick={() => onOpenDetail && onOpenDetail(voter, 'info')}
-        >
+      <div className="pb-2.5 mb-2.5 border-b border-[var(--md-outline-variant)]/50 space-y-2">
+        <div className="flex items-center justify-between gap-2">
           <div
-            className={`min-w-[44px] h-11 px-2 rounded-2xl flex flex-col items-center justify-center shrink-0 font-black leading-none shadow-2xs ${
-              isMig
-                ? 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]'
-                : isFemale
-                ? 'bg-rose-100 text-rose-900'
-                : 'm3-tonal-container'
-            }`}
+            className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer group"
+            onClick={() => onOpenDetail && onOpenDetail(voter, 'info')}
           >
-            <span className="text-[9px] font-bold opacity-75 mb-0.5">ক্রমিক</span>
-            <span className="text-xs sm:text-sm">{voter.serialNo || '-'}</span>
-          </div>
+            <div
+              className={`min-w-[42px] h-10 px-2 rounded-2xl flex flex-col items-center justify-center shrink-0 font-black leading-none shadow-2xs ${
+                isMig
+                  ? 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]'
+                  : isFemale
+                  ? 'bg-rose-100 text-rose-900'
+                  : 'm3-tonal-container'
+              }`}
+            >
+              <span className="text-[8.5px] font-bold opacity-75 mb-0.5">ক্রমিক</span>
+              <span className="text-xs sm:text-sm">{voter.serialNo || '-'}</span>
+            </div>
 
-          <div className="min-w-0 flex-1">
             <h3
-              className={`font-extrabold text-base sm:text-[17px] leading-snug group-hover:text-[var(--md-primary)] transition ${
+              className={`font-extrabold text-[15.5px] sm:text-[17px] leading-snug min-w-0 group-hover:text-[var(--md-primary)] transition ${
                 isMig ? 'text-[var(--md-error)] line-through' : ''
               }`}
             >
               {displayName}
             </h3>
+          </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap mt-1">
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                  isFemale
-                    ? 'bg-rose-500/15 text-rose-600'
-                    : 'bg-sky-500/15 text-sky-600'
+          {/* Top-Right Quick Supporter, Voted & Bookmark Toggle */}
+          <div className="flex items-center gap-1 shrink-0">
+            {onToggleSupporter && !isMig && (
+              <button
+                type="button"
+                onClick={() => onToggleSupporter(voter)}
+                className={`h-8 px-2.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer active:scale-95 ${
+                  isSupporter
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]'
                 }`}
+                title="আমাদের সমর্থক হিসেবে মার্ক করুন (সকল অ্যাকাউন্টে দেখা যাবে)"
               >
-                {voter.gender || '-'}
-              </span>
+                <Heart className={`w-3.5 h-3.5 ${isSupporter ? 'fill-current' : ''}`} />
+                <span className="hidden sm:inline">সমর্থক</span>
+              </button>
+            )}
 
-              {voter.villageName && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full m3-secondary-container font-bold inline-flex items-center gap-1">
-                  <MapPin className="w-3 h-3" />
-                  {voter.villageName}
+            {onToggleVoted && !isMig && (
+              <button
+                type="button"
+                onClick={() => onToggleVoted(voter)}
+                className={`h-8 px-2.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer active:scale-95 ${
+                  annotation?.voted
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]'
+                }`}
+                title="ভোট প্রদান স্ট্যাটাস মার্ক করুন (সকল অ্যাকাউন্টে দেখা যাবে)"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span className="hidden xs:inline">
+                  {annotation?.voted ? 'ভোট সম্পন্ন' : 'ভোট'}
                 </span>
-              )}
+              </button>
+            )}
 
-              {voter._pdfPageNum && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-bold">
-                  পৃষ্ঠা: {convertToBengaliNumbers(voter._pdfPageNum)}
-                </span>
-              )}
-
-              {isMig && (
-                <span className="text-[11px] bg-[var(--md-error-container)] text-[var(--md-on-error-container)] px-2.5 py-0.5 rounded-full font-bold">
-                  স্থানান্তরিত/কর্তিত
-                </span>
-              )}
-
-              {tagMeta && (
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${tagMeta.badgeClass}`}
-                >
-                  {tagMeta.shortLabel}
-                </span>
-              )}
-
-              {addedByShort &&
-                (annotation?.starred ||
-                  annotation?.voted ||
-                  annotation?.supportTag ||
-                  annotation?.note) && (
-                  <span
-                    className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)] font-bold"
-                    title={`সর্বশেষ মার্ক করেছেন: ${annotation?.updatedBy}`}
-                  >
-                    👤 {addedByShort}
-                  </span>
-                )}
-
-              {isQueued && allowSlipPrint && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full m3-tonal-container font-bold">
-                  প্রিন্ট কিউতে যুক্ত
-                </span>
-              )}
-            </div>
+            {onToggleStar && (
+              <button
+                type="button"
+                onClick={() => onToggleStar(voter)}
+                className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition cursor-pointer active:scale-90 ${
+                  annotation?.starred
+                    ? 'bg-amber-400/20 text-amber-500'
+                    : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]'
+                }`}
+                title="বুকমার্ক করুন (সকল অ্যাকাউন্টে শেয়ার্ড)"
+              >
+                <Bookmark
+                  className={`w-4 h-4 ${annotation?.starred ? 'fill-current' : ''}`}
+                />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Top-Right Quick Supporter, Voted & Bookmark Toggle */}
-        <div className="flex items-center gap-1 shrink-0">
-          {onToggleSupporter && !isMig && (
-            <button
-              type="button"
-              onClick={() => onToggleSupporter(voter)}
-              className={`h-8 px-2.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer active:scale-95 ${
-                isSupporter
-                  ? 'bg-teal-600 text-white shadow-xs'
-                  : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]'
-              }`}
-              title="আমাদের সমর্থক হিসেবে মার্ক করুন (সকল অ্যাকাউন্টে দেখা যাবে)"
-            >
-              <Heart className={`w-3.5 h-3.5 ${isSupporter ? 'fill-current' : ''}`} />
-              <span className="hidden sm:inline">সমর্থক</span>
-            </button>
+        {/* Compact Single-Line Badges Strip */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span
+            className={`text-[10.5px] px-2 py-0.5 rounded-full font-bold whitespace-nowrap ${
+              isFemale
+                ? 'bg-rose-500/15 text-rose-600'
+                : 'bg-sky-500/15 text-sky-600'
+            }`}
+          >
+            {voter.gender || '-'}
+          </span>
+
+          {voter.villageName && (
+            <span className="text-[10.5px] px-2 py-0.5 rounded-full m3-secondary-container font-bold inline-flex items-center gap-1 whitespace-nowrap">
+              <MapPin className="w-3 h-3 shrink-0" />
+              <span>{voter.villageName}</span>
+            </span>
           )}
 
-          {onToggleVoted && !isMig && (
-            <button
-              type="button"
-              onClick={() => onToggleVoted(voter)}
-              className={`h-8 px-2.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer active:scale-95 ${
-                annotation?.voted
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]'
-              }`}
-              title="ভোট প্রদান স্ট্যাটাস মার্ক করুন (সকল অ্যাকাউন্টে দেখা যাবে)"
+          {isMig && (
+            <span className="text-[10.5px] bg-[var(--md-error-container)] text-[var(--md-on-error-container)] px-2 py-0.5 rounded-full font-bold whitespace-nowrap">
+              স্থানান্তরিত/কর্তিত
+            </span>
+          )}
+
+          {tagMeta && (
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full font-bold border whitespace-nowrap ${tagMeta.badgeClass}`}
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">
-                {annotation?.voted ? 'ভোট সম্পন্ন' : 'ভোট'}
+              {tagMeta.shortLabel}
+            </span>
+          )}
+
+          {addedByShort &&
+            (annotation?.starred ||
+              annotation?.voted ||
+              annotation?.supportTag ||
+              annotation?.note) && (
+              <span
+                className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)] font-bold whitespace-nowrap"
+                title={`সর্বশেষ মার্ক করেছেন: ${annotation?.updatedBy}`}
+              >
+                👤 {addedByShort}
               </span>
-            </button>
-          )}
+            )}
 
-          {onToggleStar && (
-            <button
-              type="button"
-              onClick={() => onToggleStar(voter)}
-              className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition cursor-pointer active:scale-90 ${
-                annotation?.starred
-                  ? 'bg-amber-400/20 text-amber-500'
-                  : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]'
-              }`}
-              title="বুকমার্ক করুন (সকল অ্যাকাউন্টে শেয়ার্ড)"
-            >
-              <Bookmark
-                className={`w-4 h-4 ${annotation?.starred ? 'fill-current' : ''}`}
-              />
-            </button>
+          {isQueued && allowSlipPrint && (
+            <span className="text-[10px] px-2 py-0.5 rounded-full m3-tonal-container font-bold whitespace-nowrap">
+              প্রিন্ট কিউতে যুক্ত
+            </span>
           )}
         </div>
       </div>

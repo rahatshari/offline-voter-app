@@ -433,9 +433,15 @@ export const PdfPageViewerModal: React.FC<PdfPageViewerModalProps> = ({
             </div>
           </div>
         ) : (
-          <div className="min-w-full min-h-full p-2.5 flex items-start justify-center">
+          <div
+            className="p-2.5"
+            style={{
+              width: `${Math.max(containerWidth + 20, displayWidth + 20)}px`,
+              minHeight: '100%',
+            }}
+          >
             <div
-              className="relative bg-white shadow-2xl rounded-lg overflow-hidden shrink-0 transition-all duration-200"
+              className="relative bg-white shadow-2xl rounded-lg overflow-hidden mx-auto"
               style={{
                 width: `${displayWidth}px`,
                 height: `${displayHeight}px`,

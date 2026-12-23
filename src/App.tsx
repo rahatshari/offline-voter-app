@@ -25,6 +25,7 @@ import { VoterDetailTab } from './components/VoterDetailSheet';
 import { PdfPageViewerModal } from './components/PdfPageViewerModal';
 import { VillageMenuOption } from './components/VillageDropdownMenu';
 import { PdfImportModal } from './components/PdfImportModal';
+import { JsonImportModal } from './components/JsonImportModal';
 import { AppUpdateBanner } from './components/AppUpdateBanner';
 import {
   loadVillagesFromOfflineCache,
@@ -99,6 +100,7 @@ export const App: React.FC = () => {
 
   // Modals & Notifications
   const [isPdfImportOpen, setIsPdfImportOpen] = useState(false);
+  const [isJsonImportOpen, setIsJsonImportOpen] = useState(false);
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false);
   const [slipModalVoter, setSlipModalVoter] = useState<Voter | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -321,6 +323,10 @@ export const App: React.FC = () => {
         setIsPdfImportOpen(false);
         return true;
       }
+      if (isJsonImportOpen) {
+        setIsJsonImportOpen(false);
+        return true;
+      }
       if (detailVoter) {
         setDetailVoter(null);
         return true;
@@ -351,7 +357,7 @@ export const App: React.FC = () => {
     return () => {
       window.removeEventListener('popstate', handlePopState);
     };
-  }, [activeScreen, detailVoter, isSlipModalOpen, isThemeSheetOpen, isPdfImportOpen]);
+  }, [activeScreen, detailVoter, isSlipModalOpen, isThemeSheetOpen, isPdfImportOpen, isJsonImportOpen]);
 
   const handleSelectVillage = (
     village: string,
@@ -527,6 +533,7 @@ export const App: React.FC = () => {
               onOpenSlipModal={handleOpenSlipModal}
               onOpenThemeSettings={() => setIsThemeSheetOpen(true)}
               onOpenPdfImport={() => setIsPdfImportOpen(true)}
+              onOpenJsonImport={() => setIsJsonImportOpen(true)}
               onOpenUpdateModal={() => window.dispatchEvent(new Event('voter_open_update_modal'))}
               onDeleteVillage={handleDeleteVillage}
               isOfflineMode={true}
@@ -616,6 +623,15 @@ export const App: React.FC = () => {
       <PdfImportModal
         isOpen={isPdfImportOpen}
         onClose={() => setIsPdfImportOpen(false)}
+        existingVillageNames={Object.keys(villagesData)}
+        onImportComplete={handleImportComplete}
+        showToast={showToast}
+      />
+
+      {/* Offline JSON Village Importer Modal */}
+      <JsonImportModal
+        isOpen={isJsonImportOpen}
+        onClose={() => setIsJsonImportOpen(false)}
         existingVillageNames={Object.keys(villagesData)}
         onImportComplete={handleImportComplete}
         showToast={showToast}

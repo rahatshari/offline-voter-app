@@ -67,6 +67,7 @@ interface HomeScreenProps {
   onOpenThemeSettings?: () => void;
   onOpenUserMonitoring?: () => void;
   onOpenPdfImport?: () => void;
+  onOpenJsonImport?: () => void;
   onDeleteVillage?: (villageName: string) => void;
   isOfflineMode?: boolean;
   isAdmin?: boolean;
@@ -108,6 +109,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSlipModal,
   onOpenThemeSettings,
   onOpenPdfImport,
+  onOpenJsonImport,
   onDeleteVillage,
   isOfflineMode = false,
   isAdmin,
@@ -271,104 +273,122 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5 animate-slide-down">
-      {/* 1. Material Design 3 Top App Bar */}
-      <header className="m3-card-elevated px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <img
-            src="./logo.png"
-            alt="ইউনিয়ন ভোটার লোগো"
-            className="w-11 h-11 sm:w-12 sm:h-12 object-cover rounded-2xl border border-[var(--md-outline-variant)] shadow-2xs shrink-0 bg-white"
-            onError={(e) => {
-              (e.target as HTMLElement).style.display = 'none';
-            }}
-          />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-lg font-black tracking-tight truncate">
-                {isOfflineMode ? 'অফলাইন ভোটার তালিকা' : 'হোগলাবুনিয়া ভোটার তালিকা'}
-              </h1>
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full m3-tonal-container">
-                {isOfflineMode ? (
-                  <>
-                    <HardDrive className="w-2.5 h-2.5" />
-                    <span>অফলাইন মোড</span>
-                  </>
-                ) : (
-                  <>
-                    <Wifi className="w-2.5 h-2.5" />
-                    <span>অনলাইন সক্রিয়</span>
-                  </>
-                )}
-              </span>
+      {/* 1. Material Design 3 Top App Bar (Clean Mobile-First 2-Row Layout) */}
+      <header className="m3-card-elevated px-3.5 py-3 sm:px-5 sm:py-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <img
+              src="./logo.png"
+              alt="ইউনিয়ন ভোটার লোগো"
+              className="w-10 h-10 sm:w-12 sm:h-12 object-cover rounded-2xl border border-[var(--md-outline-variant)] shadow-2xs shrink-0 bg-white"
+              onError={(e) => {
+                (e.target as HTMLElement).style.display = 'none';
+              }}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h1 className="text-[15px] sm:text-lg font-black tracking-tight leading-snug">
+                  {isOfflineMode ? 'অফলাইন ভোটার তালিকা' : 'হোগলাবুনিয়া ভোটার তালিকা'}
+                </h1>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full m3-tonal-container whitespace-nowrap shrink-0">
+                  {isOfflineMode ? (
+                    <>
+                      <HardDrive className="w-2.5 h-2.5" />
+                      <span>অফলাইন</span>
+                    </>
+                  ) : (
+                    <>
+                      <Wifi className="w-2.5 h-2.5" />
+                      <span>অনলাইন</span>
+                    </>
+                  )}
+                </span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-[var(--md-on-surface-variant)] truncate mt-0.5">
+                {userEmail || 'PDF বা JSON থেকে গ্রাম যোগ করুন — ১০০% অফলাইন'}
+              </p>
             </div>
-            <p className="text-xs text-[var(--md-on-surface-variant)] truncate mt-0.5">
-              {userEmail || 'PDF থেকে গ্রাম যোগ করুন — ১০০% অফলাইন'}
-            </p>
+          </div>
+
+          {/* Right Compact Icon Actions */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isAdmin && onOpenAdminPanel && (
+              <button
+                type="button"
+                onClick={onOpenAdminPanel}
+                className="m3-btn-tonal h-9 px-3 text-xs hidden sm:inline-flex items-center gap-1.5"
+                title="অ্যাডমিন ড্যাশবোর্ড"
+              >
+                <Shield className="w-4 h-4" />
+                <span>অ্যাডমিন</span>
+              </button>
+            )}
+
+            {onOpenThemeSettings && (
+              <button
+                type="button"
+                onClick={onOpenThemeSettings}
+                className="m3-icon-btn-tonal"
+                title="মেটেরিয়াল ইউ থিম, ডার্ক মোড ও ব্যাকআপ সেটিংস"
+              >
+                <Palette className="w-[18px] h-[18px]" />
+              </button>
+            )}
+
+            {onOpenUpdateModal && (
+              <button
+                type="button"
+                onClick={onOpenUpdateModal}
+                className="m3-icon-btn-tonal relative"
+                title="অ্যাপ আপডেট চেক করুন"
+              >
+                <RefreshCw className="w-[18px] h-[18px]" />
+                {hasNewUpdate && (
+                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--md-surface-container-lowest)] animate-pulse" />
+                )}
+              </button>
+            )}
+
+            {!isOfflineMode && (
+              <button
+                type="button"
+                onClick={onLogoutClick}
+                className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-[var(--md-error-container)]/70 hover:bg-[var(--md-error-container)] text-[var(--md-on-error-container)] transition cursor-pointer active:scale-90"
+                title="লগআউট"
+              >
+                <LogOut className="w-[18px] h-[18px]" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Top Bar Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {onOpenPdfImport && (
-            <button
-              type="button"
-              onClick={onOpenPdfImport}
-              className="m3-btn-filled h-9 px-3 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-              title="ভোটার PDF থেকে গ্রাম যোগ করুন"
-            >
-              <FolderPlus className="w-4 h-4 shrink-0" />
-              <span>PDF যোগ</span>
-            </button>
-          )}
-
-          {isAdmin && onOpenAdminPanel && (
-            <button
-              type="button"
-              onClick={onOpenAdminPanel}
-              className="m3-btn-tonal h-9 px-3 text-xs hidden sm:inline-flex items-center gap-1.5"
-              title="অ্যাডমিন ড্যাশবোর্ড"
-            >
-              <Shield className="w-4 h-4" />
-              <span>অ্যাডমিন</span>
-            </button>
-          )}
-
-          {onOpenThemeSettings && (
-            <button
-              type="button"
-              onClick={onOpenThemeSettings}
-              className="m3-icon-btn-tonal"
-              title="মেটেরিয়াল ইউ থিম, ডার্ক মোড ও ব্যাকআপ সেটিংস"
-            >
-              <Palette className="w-[18px] h-[18px]" />
-            </button>
-          )}
-
-          {onOpenUpdateModal && (
-            <button
-              type="button"
-              onClick={onOpenUpdateModal}
-              className="m3-icon-btn-tonal relative"
-              title="অ্যাপ আপডেট চেক করুন"
-            >
-              <RefreshCw className="w-[18px] h-[18px]" />
-              {hasNewUpdate && (
-                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--md-surface-container-lowest)] animate-pulse" />
-              )}
-            </button>
-          )}
-
-          {!isOfflineMode && (
-            <button
-              type="button"
-              onClick={onLogoutClick}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-[var(--md-error-container)]/70 hover:bg-[var(--md-error-container)] text-[var(--md-on-error-container)] transition cursor-pointer active:scale-90"
-              title="লগআউট"
-            >
-              <LogOut className="w-[18px] h-[18px]" />
-            </button>
-          )}
-        </div>
+        {/* Dedicated Full-Width Import Action Row (PDF + JSON side-by-side) */}
+        {(onOpenPdfImport || onOpenJsonImport) && (
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 pt-2.5 border-t border-[var(--md-outline-variant)]/45">
+            {onOpenPdfImport && (
+              <button
+                type="button"
+                onClick={onOpenPdfImport}
+                className="m3-btn-filled h-9.5 px-3.5 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                title="ভোটার PDF থেকে গ্রাম যোগ করুন"
+              >
+                <FolderPlus className="w-4 h-4 shrink-0" />
+                <span>PDF যোগ</span>
+              </button>
+            )}
+            {onOpenJsonImport && (
+              <button
+                type="button"
+                onClick={onOpenJsonImport}
+                className="m3-btn-tonal h-9.5 px-3.5 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                title="JSON ফাইল থেকে গ্রাম যোগ করুন"
+              >
+                <FileJson className="w-4 h-4 shrink-0" />
+                <span>JSON যোগ</span>
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       {/* 2. Hero Material 3 Single-Field Global Search Surface + Voice Search */}
@@ -617,14 +637,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   আপনার গ্রামের পুরুষ ও মহিলা ভোটার তালিকার PDF ফাইল দিন — সাথে সাথেই গ্রামটি অফলাইনে যোগ হয়ে যাবে এবং সব ফিচার ব্যবহার করতে পারবেন।
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onOpenPdfImport}
-                className="m3-btn-filled h-11 px-6 text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer shadow-sm"
-              >
-                <FolderPlus className="w-4 h-4" />
-                <span>পুরুষ ও মহিলা ভোটার PDF যোগ করুন</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onOpenPdfImport}
+                  className="m3-btn-filled h-11 px-5 text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer shadow-sm"
+                >
+                  <FolderPlus className="w-4 h-4" />
+                  <span>PDF থেকে গ্রাম যোগ করুন</span>
+                </button>
+                {onOpenJsonImport && (
+                  <button
+                    type="button"
+                    onClick={onOpenJsonImport}
+                    className="m3-btn-tonal h-11 px-5 text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileJson className="w-4 h-4" />
+                    <span>JSON থেকে যোগ করুন</span>
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <div className="m3-card-outlined p-12 text-center">

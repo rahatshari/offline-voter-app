@@ -365,7 +365,8 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 try {
-                    filePickerLauncher.launch(Intent.createChooser(intent, "ভোটার PDF নির্বাচন করুন"))
+                    val chooserTitle = if (wantsPdf) "ভোটার PDF নির্বাচন করুন" else "ফাইল নির্বাচন করুন"
+                    filePickerLauncher.launch(Intent.createChooser(intent, chooserTitle))
                 } catch (e: Exception) {
                     try {
                         val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {

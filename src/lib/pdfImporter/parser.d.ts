@@ -13,6 +13,13 @@ export interface PdfVoterMeta {
   fileName: string;
 }
 
+export interface ParsedPdfBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface ParsedPdfVoter {
   serial: string;
   name: string;
@@ -27,6 +34,8 @@ export interface ParsedPdfVoter {
   status: string;
   pageNum: number;
   fileId: string;
+  fileName?: string;
+  pdfBox?: ParsedPdfBox | null;
   meta?: PdfVoterMeta;
 }
 

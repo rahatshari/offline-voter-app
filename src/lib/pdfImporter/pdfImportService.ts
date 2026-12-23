@@ -22,6 +22,7 @@ export interface StagedPdfFile extends ParsedFileEntry {
   genderOverride: 'পুরুষ' | 'মহিলা';
   voterCount: number;
   activeCount: number;
+  pdfBlob?: Blob;
 }
 
 export interface PdfImportSummary {
@@ -95,7 +96,9 @@ export async function parsePdfFilesOffline(
     });
 
     const arrayBuffer = await file.arrayBuffer();
-    const uint8 = new Uint8Array(arrayBuffer);
+    // Keep an intact Blob copy for offline original-page viewing (PDF.js worker may transfer/detach its input buffer)
+    const pdfBlob = new Blob([arrayBuffer], { type: 'application/pdf' });
+    const uint8 = new Uint8Array(arrayBuffer.slice(0));
 
     const loadingTask = pdfjsLib.getDocument({
       data: uint8,
@@ -138,6 +141,7 @@ export async function parsePdfFilesOffline(
         genderOverride: detectedGender,
         voterCount: parsed.voters.length,
         activeCount,
+        pdfBlob,
       });
     } finally {
       try {
@@ -198,6 +202,7 @@ export function buildPreparedVillagesFromImport(
   const bundle = buildApkJsonBundle(villageConfigs, parsedFiles, {
     includeMigrated,
     pretty: false,
+    preservePdfMeta: true,
   });
 
   const villagesMap: Record<string, Voter[]> = {};

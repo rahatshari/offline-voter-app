@@ -122,6 +122,19 @@ export function toApkVoterRecord(parsedVoter, options = {}) {
     base._isMigrated = true;
   }
 
+  if (options.preservePdfMeta) {
+    if (parsedVoter.fileId) base._pdfFileId = parsedVoter.fileId;
+    if (parsedVoter.fileName || parsedVoter.meta?.fileName) {
+      base._pdfFileName = parsedVoter.fileName || parsedVoter.meta?.fileName;
+    }
+    if (typeof parsedVoter.pageNum === 'number' && parsedVoter.pageNum > 0) {
+      base._pdfPageNum = parsedVoter.pageNum;
+    }
+    if (parsedVoter.pdfBox) {
+      base._pdfBox = parsedVoter.pdfBox;
+    }
+  }
+
   return base;
 }
 
@@ -188,6 +201,7 @@ export function groupFilesIntoVillages(parsedFiles) {
 
 export function buildApkJsonBundle(villageConfigs, parsedFiles, options = {}) {
   const includeMigrated = options.includeMigrated !== false;
+  const preservePdfMeta = options.preservePdfMeta === true;
   const pretty = options.pretty !== false;
   const indent = pretty ? 2 : 0;
 
@@ -226,7 +240,8 @@ export function buildApkJsonBundle(villageConfigs, parsedFiles, options = {}) {
         const record = toApkVoterRecord(rawVoter, {
           villageName,
           wardNo,
-          gender: effectiveGender
+          gender: effectiveGender,
+          preservePdfMeta
         });
 
         if (effectiveGender === 'মহিলা') {

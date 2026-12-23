@@ -3,46 +3,140 @@ import { decodeEcBangla, isEcEncodedBangla, toEnglishDigits } from './decoder.js
 const FOOTER_STAMP_TRAILING_RE =
   /(?:[\s,]+|[০-৯0-9]+\s+)?(?:সহকারী\s+|উপজেলা\s+|জেলা\s+)?(?:রেজিস্ট(?:্র)?েশন|নির্বাচন)\s+অফিসার.*$/;
 
+function clamp01(val) {
+  return Math.max(0, Math.min(1, val));
+}
+
+function round4(val) {
+  return Math.round(val * 10000) / 10000;
+}
+
+function itemToViewportBounds(item, viewport) {
+  if (!viewport || !viewport.width || !viewport.height || !item.transform) return null;
+  const tx = Number(item.transform[4]);
+  const ty = Number(item.transform[5]);
+  if (!Number.isFinite(tx) || !Number.isFinite(ty)) return null;
+
+  const fontHeight =
+    Math.hypot(Number(item.transform[2]) || 0, Number(item.transform[3]) || 0) ||
+    (typeof item.height === 'number' && item.height > 0 ? item.height : 10);
+  const width =
+    typeof item.width === 'number' && item.width > 0
+      ? item.width
+      : Math.max(4, String(item.str || '').length * (fontHeight * 0.45));
+
+  let x1;
+  let y1;
+  let x2;
+  let y2;
+  if (typeof viewport.convertToViewportRectangle === 'function') {
+    [x1, y1, x2, y2] = viewport.convertToViewportRectangle([
+      tx,
+      ty - fontHeight * 0.2,
+      tx + width,
+      ty + fontHeight * 0.95,
+    ]);
+  } else {
+    x1 = tx;
+    x2 = tx + width;
+    y1 = viewport.height - (ty + fontHeight * 0.95);
+    y2 = viewport.height - (ty - fontHeight * 0.2);
+  }
+
+  return {
+    minX: Math.min(x1, x2),
+    minY: Math.min(y1, y2),
+    maxX: Math.max(x1, x2),
+    maxY: Math.max(y1, y2),
+  };
+}
+
+function mergeBounds(acc, next) {
+  if (!next) return acc;
+  if (!acc) return { ...next };
+  return {
+    minX: Math.min(acc.minX, next.minX),
+    minY: Math.min(acc.minY, next.minY),
+    maxX: Math.max(acc.maxX, next.maxX),
+    maxY: Math.max(acc.maxY, next.maxY),
+  };
+}
+
+function normalizeBoxWithPadding(bounds, viewport) {
+  if (!bounds || !viewport || !viewport.width || !viewport.height) return null;
+  const rawX = bounds.minX / viewport.width;
+  const rawY = bounds.minY / viewport.height;
+  const rawW = (bounds.maxX - bounds.minX) / viewport.width;
+  const rawH = (bounds.maxY - bounds.minY) / viewport.height;
+
+  const padX = 0.015;
+  const padY = 0.01;
+  const x = clamp01(rawX - padX);
+  const y = clamp01(rawY - padY);
+  const right = clamp01(rawX + rawW + padX);
+  const bottom = clamp01(rawY + rawH + padY);
+  const w = Math.max(0.05, right - x);
+  const h = Math.max(0.03, bottom - y);
+
+  return {
+    x: round4(x),
+    y: round4(y),
+    w: round4(Math.min(1 - x, w)),
+    h: round4(Math.min(1 - y, h)),
+  };
+}
+
 /**
- * Reconstruct readable lines from a PDF.js textContent object.
+ * Reconstruct readable lines + viewport bounding boxes from a PDF.js textContent object.
  * Handles sequential EC table output, empty span items, and horizontal spacing gaps.
  */
-function extractPageLines(textContent) {
+function extractPageLinesWithBounds(textContent, viewport) {
   const items = textContent.items || [];
   if (!items.length) return [];
 
-  const lines = [];
+  const rawLines = [];
   let currentLine = '';
+  let currentBounds = null;
   let lastY = null;
   let lastX = null;
   let lastXEnd = null;
+
+  const flushLine = () => {
+    const trimmed = currentLine.trim();
+    if (trimmed) {
+      rawLines.push({ text: trimmed, bounds: currentBounds });
+    }
+    currentLine = '';
+    currentBounds = null;
+    lastY = null;
+    lastX = null;
+    lastXEnd = null;
+  };
 
   for (const item of items) {
     const str = item.str;
     if (str === undefined || str === null) continue;
 
     if (str === '') {
-      if (item.hasEOL && currentLine.trim()) {
-        lines.push(currentLine.trim());
-        currentLine = '';
-        lastY = null;
-        lastX = null;
-        lastXEnd = null;
-      }
+      if (item.hasEOL) flushLine();
       continue;
     }
 
     const y = item.transform ? item.transform[5] : null;
     const x = item.transform ? item.transform[4] : null;
     const width = typeof item.width === 'number' && item.width > 0 ? item.width : 0;
+    const itemBounds = str.trim() ? itemToViewportBounds(item, viewport) : null;
 
     const yChanged = lastY !== null && y !== null && Math.abs(y - lastY) > 3;
     const xWrappedBack =
       !yChanged && lastX !== null && x !== null && str.trim() !== '' && x < lastX - 25;
 
     if (yChanged || xWrappedBack) {
-      if (currentLine.trim()) lines.push(currentLine.trim());
+      if (currentLine.trim()) {
+        rawLines.push({ text: currentLine.trim(), bounds: currentBounds });
+      }
       currentLine = str;
+      currentBounds = itemBounds;
     } else {
       if (
         currentLine &&
@@ -56,14 +150,11 @@ function extractPageLines(textContent) {
       } else {
         currentLine += str;
       }
+      currentBounds = mergeBounds(currentBounds, itemBounds);
     }
 
     if (item.hasEOL) {
-      if (currentLine.trim()) lines.push(currentLine.trim());
-      currentLine = '';
-      lastY = null;
-      lastX = null;
-      lastXEnd = null;
+      flushLine();
     } else {
       lastY = y;
       if (x !== null) {
@@ -72,12 +163,17 @@ function extractPageLines(textContent) {
       }
     }
   }
-  if (currentLine.trim()) lines.push(currentLine.trim());
+  if (currentLine.trim()) {
+    rawLines.push({ text: currentLine.trim(), bounds: currentBounds });
+  }
 
-  const pageIsEc = lines.some(line => isEcEncodedBangla(line));
-  return lines
-    .map(line => decodeEcBangla(line, pageIsEc).replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
+  const pageIsEc = rawLines.some(entry => isEcEncodedBangla(entry.text));
+  return rawLines
+    .map(entry => ({
+      text: decodeEcBangla(entry.text, pageIsEc).replace(/\s+/g, ' ').trim(),
+      bounds: entry.bounds,
+    }))
+    .filter(entry => Boolean(entry.text));
 }
 
 /**
@@ -176,13 +272,19 @@ export function extractMetadata(allPageLines, fileName) {
 }
 
 /**
- * Parse voter records from decoded lines of a single PDF page.
+ * Parse voter records from decoded lines (either string[] or { text, bounds }[]) of a single PDF page.
  */
-export function parseVotersFromPageLines(lines, pageNum, fileMeta, fileId) {
+export function parseVotersFromPageLines(lines, pageNum, fileMeta, fileId, viewport = null) {
   const voters = [];
 
+  const lineEntries = (lines || []).map(item =>
+    typeof item === 'string'
+      ? { text: item, bounds: null }
+      : { text: String(item?.text || ''), bounds: item?.bounds || null }
+  );
+
   // Filter out watermark and page header/footer noise (including both রেজিস্টেশন and রেজিস্ট্রেশন অফিসার)
-  const cleanLines = lines.filter(line => {
+  const cleanLines = lineEntries.filter(({ text: line }) => {
     if (!line) return false;
     if (/^চূ[ড়ড়]ান্ত ভোটার তালিকা$/.test(line)) return false;
     if (
@@ -210,7 +312,8 @@ export function parseVotersFromPageLines(lines, pageNum, fileMeta, fileId) {
   const blocks = [];
   let currentBlock = null;
 
-  for (const line of cleanLines) {
+  for (const entry of cleanLines) {
+    const line = entry.text;
     // Match start of a voter box: "০০১. নাম: ..." or "০২৬." (migrated/deleted)
     const startMatch = line.match(/^([০-৯0-9]{1,5})\.\s*(.*)$/);
     if (startMatch) {
@@ -225,7 +328,8 @@ export function parseVotersFromPageLines(lines, pageNum, fileMeta, fileId) {
         if (currentBlock) blocks.push(currentBlock);
         currentBlock = {
           serial: startMatch[1],
-          lines: rest ? [rest] : []
+          lines: rest ? [rest] : [],
+          bounds: entry.bounds ? { ...entry.bounds } : null,
         };
         continue;
       }
@@ -233,12 +337,14 @@ export function parseVotersFromPageLines(lines, pageNum, fileMeta, fileId) {
 
     if (currentBlock) {
       currentBlock.lines.push(line);
+      currentBlock.bounds = mergeBounds(currentBlock.bounds, entry.bounds);
     }
   }
   if (currentBlock) blocks.push(currentBlock);
 
   for (const block of blocks) {
     const joined = block.lines.join('\n');
+    const pdfBox = normalizeBoxWithPadding(block.bounds, viewport);
 
     // Check migrated / deleted status (handles both precomposed য় and decomposed য়)
     if (/মাইগ্রেট\s*হ[য়য়]েছে/.test(joined) || /কর্তন\s*করা\s*হ[য়য়]েছে/.test(joined)) {
@@ -249,6 +355,7 @@ export function parseVotersFromPageLines(lines, pageNum, fileMeta, fileId) {
         fileName: fileMeta.fileName,
         gender: fileMeta.gender,
         pageNum,
+        pdfBox,
         serial: block.serial,
         serialEn: toEnglishDigits(block.serial),
         name: statusText,
@@ -320,6 +427,7 @@ export function parseVotersFromPageLines(lines, pageNum, fileMeta, fileId) {
         fileName: fileMeta.fileName,
         gender: fileMeta.gender,
         pageNum,
+        pdfBox,
         serial: block.serial,
         serialEn: toEnglishDigits(block.serial),
         name,
@@ -367,23 +475,27 @@ function inferGenderFromVoters(voters) {
  */
 export async function parseVoterListPdf(pdfDoc, fileName, fileId, onProgress) {
   const numPages = pdfDoc.numPages;
-  const allPageLines = [];
+  const allPageEntries = [];
 
   for (let p = 1; p <= numPages; p++) {
     const page = await pdfDoc.getPage(p);
+    const viewport = typeof page.getViewport === 'function' ? page.getViewport({ scale: 1 }) : null;
     const textContent = await page.getTextContent();
-    const lines = extractPageLines(textContent);
-    allPageLines.push({ pageNum: p, lines });
+    const lines = extractPageLinesWithBounds(textContent, viewport);
+    allPageEntries.push({ pageNum: p, lines, viewport });
     if (onProgress) {
       onProgress(p, numPages);
     }
   }
 
-  const meta = extractMetadata(allPageLines.map(x => x.lines), fileName);
+  const meta = extractMetadata(
+    allPageEntries.map(x => x.lines.map(item => item.text)),
+    fileName
+  );
   const voters = [];
 
-  for (const { pageNum, lines } of allPageLines) {
-    const pageVoters = parseVotersFromPageLines(lines, pageNum, meta, fileId);
+  for (const { pageNum, lines, viewport } of allPageEntries) {
+    const pageVoters = parseVotersFromPageLines(lines, pageNum, meta, fileId, viewport);
     voters.push(...pageVoters);
   }
 

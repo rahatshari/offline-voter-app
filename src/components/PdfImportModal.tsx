@@ -23,6 +23,7 @@ import {
   PdfParseProgress,
   StagedPdfFile,
 } from '../lib/pdfImporter/pdfImportService';
+import { saveOfflinePdfFile } from '../lib/offlinePdfStore';
 import type { VillageGroupConfig } from '../lib/pdfImporter/exporter.js';
 
 interface PdfImportModalProps {
@@ -213,6 +214,13 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
         setIsSaving(false);
         return;
       }
+
+      // Persist raw PDF binaries offline in IndexedDB so "মূল পৃষ্ঠা" works anytime offline
+      await Promise.all(
+        stagedFiles
+          .filter((f) => f.pdfBlob)
+          .map((f) => saveOfflinePdfFile(f.fileId, f.fileName, f.pdfBlob!))
+      );
 
       await onImportComplete(villagesMap, summary);
       setStagedFiles([]);

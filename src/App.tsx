@@ -21,7 +21,8 @@ import { NavigationDock } from './components/NavigationDock';
 import { Toast } from './components/Toast';
 import { VoterSlipModal } from './components/VoterSlipModal';
 import { ThemeSettingsSheet } from './components/ThemeSettingsSheet';
-import { VoterDetailSheet, VoterDetailTab } from './components/VoterDetailSheet';
+import { VoterDetailTab } from './components/VoterDetailSheet';
+import { PdfPageViewerModal } from './components/PdfPageViewerModal';
 import { VillageMenuOption } from './components/VillageDropdownMenu';
 import { PdfImportModal } from './components/PdfImportModal';
 import { AppUpdateBanner } from './components/AppUpdateBanner';
@@ -29,6 +30,7 @@ import {
   loadVillagesFromOfflineCache,
   persistVillagesOffline,
 } from './lib/offlineVoterCache';
+import { pruneUnusedOfflinePdfFiles } from './lib/offlinePdfStore';
 import { mergeVillagesData } from './lib/pdfImporter/pdfImportService';
 import {
   applyThemeToDocument,
@@ -242,6 +244,14 @@ export const App: React.FC = () => {
       }
       setVillagesData(next);
       await persistVillagesOffline(next);
+
+      const remainingPdfIds = new Set<string>();
+      Object.values(next).forEach((list) => {
+        list.forEach((v) => {
+          if (v._pdfFileId) remainingPdfIds.add(v._pdfFileId);
+        });
+      });
+      pruneUnusedOfflinePdfFiles(remainingPdfIds).catch(() => {});
 
       if (activeVillageKey === villageName) {
         setActiveScreen('home');
@@ -627,16 +637,11 @@ export const App: React.FC = () => {
         userEmail={null}
       />
 
-      {/* Voter Detail, Campaign Note & QR Bottom Sheet */}
-      <VoterDetailSheet
+      {/* Original PDF Page Viewer with Auto-Zoom to Voter Box ("মূল পৃষ্ঠা") */}
+      <PdfPageViewerModal
         voter={detailVoter}
-        initialTab={detailTab}
-        annotationsMap={annotationsMap}
-        allowSlipPrint={true}
-        onAnnotationsChanged={refreshAnnotations}
         onClose={() => setDetailVoter(null)}
-        onOpenSlipModal={(v) => handleOpenSlipModal(v)}
-        showToast={showToast}
+        onOpenPdfImport={() => setIsPdfImportOpen(true)}
       />
 
       {/* Voter Slip Maker & Bluetooth Thermal Printer Modal */}

@@ -47,11 +47,11 @@ export function formatWardNo(ward: string): string;
 export function formatSerialNo(serial: string): string;
 export function toApkVoterRecord(
   parsedVoter: ParsedPdfVoter,
-  options?: { villageName?: string; wardNo?: string; gender?: string }
+  options?: { villageName?: string; wardNo?: string; gender?: string; preservePdfMeta?: boolean }
 ): Record<string, any>;
 export function groupFilesIntoVillages(parsedFiles: ParsedFileEntry[]): VillageGroupConfig[];
 export function buildApkJsonBundle(
   villageConfigs: VillageGroupConfig[],
   parsedFiles: ParsedFileEntry[],
-  options?: { includeMigrated?: boolean; pretty?: boolean }
+  options?: { includeMigrated?: boolean; pretty?: boolean; preservePdfMeta?: boolean }
 ): BuiltApkBundle;

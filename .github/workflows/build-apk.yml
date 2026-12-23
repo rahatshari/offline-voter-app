@@ -53,7 +53,7 @@ jobs:
             "versionName": "${{ steps.version.outputs.version_name }}",
             "repo": "rahatshari/offline-voter-app",
             "apkUrl": "https://github.com/rahatshari/offline-voter-app/releases/download/v${{ steps.version.outputs.version_name }}/Offline-Voter-App-v${{ steps.version.outputs.version_name }}.apk",
-            "releaseNotes": "ভার্সন v${{ steps.version.outputs.version_name }} — প্রতিটি গ্রামের JSON ও CSV ফাইল ডাউনলোড অপশন এবং অ্যাপের নিজস্ব ডাউনলোডারসহ ১ ঘণ্টার বাধ্যতামূলক অটো আপডেট।"
+            "releaseNotes": "ভার্সন v${{ steps.version.outputs.version_name }} — ভোটার কার্ডে 'মূল পৃষ্ঠা' অপশন ও ভোটারের নির্দিষ্ট অংশে অটো-জুম ফিচার, প্রতিটি গ্রামের JSON/CSV ডাউনলোড এবং ১ ঘণ্টার বাধ্যতামূলক অটো আপডেট।"
           }
           EOF
           cp public/version.json version.json

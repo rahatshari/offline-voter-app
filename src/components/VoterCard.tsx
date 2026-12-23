@@ -13,7 +13,12 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { Voter, VoterAnnotation, VoterViewMode } from '../types';
-import { calculateAge, convertToEnglishNumbers, isMigrated } from '../lib/bengaliUtils';
+import {
+  calculateAge,
+  convertToBengaliNumbers,
+  convertToEnglishNumbers,
+  isMigrated,
+} from '../lib/bengaliUtils';
 import { SUPPORT_TAGS_META } from '../lib/voterTrackerStore';
 import { VoterDetailTab } from './VoterDetailSheet';
 
@@ -224,6 +229,12 @@ export const VoterCard: React.FC<VoterCardProps> = ({
                 </span>
               )}
 
+              {voter._pdfPageNum && (
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-bold">
+                  পৃষ্ঠা: {convertToBengaliNumbers(voter._pdfPageNum)}
+                </span>
+              )}
+
               {isMig && (
                 <span className="text-[11px] bg-[var(--md-error-container)] text-[var(--md-on-error-container)] px-2.5 py-0.5 rounded-full font-bold">
                   স্থানান্তরিত/কর্তিত
@@ -431,11 +442,11 @@ export const VoterCard: React.FC<VoterCardProps> = ({
                 type="button"
                 onClick={() => onOpenDetail(voter, 'info')}
                 className="rounded-xl py-2 px-1.5 sm:px-2.5 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-[var(--md-surface-container-lowest)] hover:bg-[var(--md-secondary-container)]/70 text-[var(--md-on-surface)] border border-[var(--md-outline-variant)]/45 shadow-2xs transition cursor-pointer active:scale-95"
-                title="ভোটার তথ্য পোস্টার কার্ড, PRINT, SMS ও SHARE"
+                title="মূল PDF পৃষ্ঠা দেখুন ও অটো জুম করুন"
               >
                 <FileText className="w-4 h-4 text-[var(--md-primary)] shrink-0" />
                 <span className="text-[11px] sm:text-xs font-extrabold leading-tight whitespace-nowrap">
-                  ভোটার তথ্য
+                  মূল পৃষ্ঠা
                 </span>
               </button>
             )}
